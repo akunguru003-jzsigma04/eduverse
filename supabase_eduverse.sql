@@ -1,6 +1,6 @@
 -- =====================================================================
 --  EDUVERSE — Skema Supabase lengkap (satu file)
---  Versi skema: 2026.11.20.2
+--  Versi skema: 2026.12.17.1
 --  Menggantikan supabase_schema.sql dan seluruh supabase_patch_1 s.d. 17.
 --
 --  Cara pakai:
@@ -12,7 +12,7 @@
 --      kolom, aturan, dan fungsi yang kurang akan dilengkapi).
 --  Boleh dijalankan berulang kali.
 --
---  Langkah terakhir (sekali saja): daftarkan akun guru — lihat bagian 11 di akhir file.
+--  Langkah terakhir (sekali saja, proyek baru): angkat admin utama — lihat bagian akhir file.
 --  Setelah itu, pembaruan berikutnya cukup lewat menu 🛠️ Pembaruan Sistem di aplikasi.
 -- =====================================================================
 
@@ -25,13 +25,73 @@ create table if not exists public.guru (
   nama text,
   mapel text default 'Matematika'
 );
-alter table public.guru add column if not exists mapel text default 'Matematika';
+alter table public.guru add column if not exists mapel text;
+alter table public.guru alter column mapel drop default;   -- EDUVERSE untuk semua mapel
+alter table public.guru add column if not exists email text;
+alter table public.guru add column if not exists nip text;
+alter table public.guru add column if not exists wa text;
+alter table public.guru add column if not exists dibuat_pada timestamptz default now();
+alter table public.guru add column if not exists disetujui_pada timestamptz;
+alter table public.guru add column if not exists disetujui_oleh uuid;
+-- Peran & status akun. Akun guru yang sudah ada sebelum pembaruan ini (dibuat lewat SQL Editor)
+-- tetap aktif dan menjadi ADMIN, agar tidak ada yang terkunci.
+do $$
+begin
+  if not exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'guru' and column_name = 'status') then
+    alter table public.guru add column status text;
+    update public.guru set status = 'aktif';
+  end if;
+  if not exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'guru' and column_name = 'peran') then
+    alter table public.guru add column peran text;
+    update public.guru set peran = 'admin';
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'guru_status_cek') then
+    alter table public.guru add constraint guru_status_cek check (status in ('menunggu', 'aktif', 'nonaktif', 'ditolak'));
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'guru_peran_cek') then
+    alter table public.guru add constraint guru_peran_cek check (peran in ('admin', 'guru'));
+  end if;
+end $$;
+update public.guru set status = 'aktif' where status is null;
+update public.guru set peran = 'guru' where peran is null;
+alter table public.guru alter column status set default 'menunggu', alter column status set not null;
+alter table public.guru alter column peran set default 'guru', alter column peran set not null;
+update public.guru g set email = u.email from auth.users u where u.id = g.user_id and g.email is null;
 
+-- Guru = akun berstatus aktif. Admin = guru aktif berperan admin.
 create or replace function public.is_guru()
 returns boolean
 language sql stable security definer set search_path = public as $$
-  select exists (select 1 from public.guru where user_id = auth.uid());
+  select exists (select 1 from public.guru where user_id = auth.uid() and status = 'aktif');
 $$;
+create or replace function public.is_admin()
+returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.guru where user_id = auth.uid() and status = 'aktif' and peran = 'admin');
+$$;
+
+-- Identitas madrasah (dipakai di kop & tanda tangan cetakan) — dibaca publik, diubah admin.
+create table if not exists public.madrasah (
+  id integer primary key default 1 check (id = 1),
+  nama text not null default 'MAN 1 Boalemo',
+  alamat text,
+  kota text default 'Boalemo',
+  kepala text,
+  nip_kepala text,
+  telepon text,
+  email text,
+  logo_url text,
+  diperbarui timestamptz default now()
+);
+insert into public.madrasah (id) values (1) on conflict (id) do nothing;
+-- Kode pendaftaran guru — hanya admin.
+create table if not exists public.pengaturan_rahasia (
+  id integer primary key default 1 check (id = 1),
+  kode_daftar text,
+  kode_aktif boolean not null default false,
+  diperbarui timestamptz default now()
+);
+insert into public.pengaturan_rahasia (id) values (1) on conflict (id) do nothing;
 
 
 -- =====================================================================
@@ -307,7 +367,8 @@ create table if not exists public.media (
   deskripsi text,
   materi_id uuid references public.materi(id) on delete set null,
   tp_id uuid references public.tp(id) on delete set null,      -- TP tujuan nilai formatif
-  file_path text not null,                                      -- lokasi di bucket "media"
+  file_path text,                                               -- lokasi di bucket "media" (bila diunggah)
+  url text constraint media_url_https check (url is null or url ~* '^https://'),        -- tautan media (GitHub Pages, Google Sites, Canva, Wordwall, YouTube, Drive, …)
   ukuran integer,
   penilaian boolean not null default false,                     -- media mengirim nilai ke EDUVERSE
   kktp numeric(5,2) not null default 75 check (kktp between 1 and 100), -- informasi: KKTP yang diatur di dalam media
@@ -336,6 +397,16 @@ create table if not exists public.media_hasil (
   dikirim_pada timestamptz not null default now()
 );
 -- proyek yang sudah memasang versi 2026.11.20.1
+alter table public.media add column if not exists url text;
+alter table public.media alter column file_path drop not null;
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'media_url_https') then
+    alter table public.media add constraint media_url_https check (url is null or url ~* '^https://');
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'media_sumber') then
+    alter table public.media add constraint media_sumber check (file_path is not null or url is not null);
+  end if;
+end $$;
 alter table public.media add column if not exists pengaturan jsonb not null default '{}'::jsonb;
 alter table public.media add column if not exists formatif_otomatis boolean not null default true;
 alter table public.media_hasil add column if not exists predikat text check (predikat in ('IST', 'BAIK', 'PB'));
@@ -524,14 +595,136 @@ grant select on public.pengumuman to anon;
 -- Guru: melihat & mengubah nama dirinya sendiri (penambahan guru hanya lewat SQL Editor)
 alter table public.guru enable row level security;
 drop policy if exists "guru_baca_diri" on public.guru;
-create policy "guru_baca_diri" on public.guru for select to authenticated using (user_id = auth.uid());
+create policy "guru_baca_diri" on public.guru for select to authenticated using (user_id = auth.uid() or public.is_admin());
 drop policy if exists "guru_ubah_diri" on public.guru;
-create policy "guru_ubah_diri" on public.guru for update to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
-grant select on public.guru to authenticated;
-grant update (nama) on public.guru to authenticated;
+drop policy if exists "guru_admin_ubah" on public.guru;
+create policy "guru_admin_ubah" on public.guru for update to authenticated using (public.is_admin()) with check (public.is_admin());
+drop policy if exists "guru_admin_hapus" on public.guru;
+create policy "guru_admin_hapus" on public.guru for delete to authenticated using (public.is_admin());
+revoke insert on public.guru from anon, authenticated;
+grant select, update, delete on public.guru to authenticated;
+
+alter table public.madrasah enable row level security;
+drop policy if exists "madrasah_baca" on public.madrasah;
+create policy "madrasah_baca" on public.madrasah for select to anon, authenticated using (true);
+drop policy if exists "madrasah_admin" on public.madrasah;
+create policy "madrasah_admin" on public.madrasah for update to authenticated using (public.is_admin()) with check (public.is_admin());
+grant select on public.madrasah to anon, authenticated;
+grant update on public.madrasah to authenticated;
+
+alter table public.pengaturan_rahasia enable row level security;
+drop policy if exists "rahasia_admin" on public.pengaturan_rahasia;
+create policy "rahasia_admin" on public.pengaturan_rahasia for all to authenticated using (public.is_admin()) with check (public.is_admin());
+revoke all on public.pengaturan_rahasia from anon;
+grant select, update on public.pengaturan_rahasia to authenticated;
+
+-- Jaga: selalu ada minimal satu admin aktif; catat siapa yang menyetujui akun.
+create or replace function public.guru_jaga()
+returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if old.peran = 'admin' and old.status = 'aktif'
+     and (tg_op = 'DELETE' or new.peran <> 'admin' or new.status <> 'aktif')
+     and not exists (select 1 from public.guru where peran = 'admin' and status = 'aktif' and user_id <> old.user_id) then
+    raise exception 'Harus ada minimal satu admin aktif. Angkat admin lain terlebih dahulu.';
+  end if;
+  if tg_op = 'DELETE' then return old; end if;
+  if new.status = 'aktif' and old.status is distinct from 'aktif' then
+    new.disetujui_pada := now(); new.disetujui_oleh := auth.uid();
+  end if;
+  return new;
+end $$;
+drop trigger if exists guru_jaga on public.guru;
+create trigger guru_jaga before update or delete on public.guru for each row execute function public.guru_jaga();
+
+-- Membuat baris guru dari pendaftaran. Aktif langsung bila kode pendaftaran benar, selain itu menunggu admin.
+create or replace function public.guru_buat(p_uid uuid, p_email text, p_meta jsonb)
+returns text
+language plpgsql security definer set search_path = public as $$
+declare v_kode text; v_aktif boolean; v_status text;
+begin
+  select kode_daftar, kode_aktif into v_kode, v_aktif from public.pengaturan_rahasia where id = 1;
+  v_status := case when coalesce(v_aktif, false) and coalesce(trim(v_kode), '') <> ''
+                    and upper(trim(coalesce(p_meta ->> 'kode', ''))) = upper(trim(v_kode)) then 'aktif' else 'menunggu' end;
+  insert into public.guru (user_id, email, nama, nip, wa, mapel, peran, status, dibuat_pada, disetujui_pada)
+  values (p_uid, lower(p_email), left(nullif(trim(p_meta ->> 'nama'), ''), 120), left(nullif(trim(p_meta ->> 'nip'), ''), 40),
+          left(nullif(trim(p_meta ->> 'wa'), ''), 20), left(nullif(trim(p_meta ->> 'mapel'), ''), 80), 'guru', v_status, now(),
+          case when v_status = 'aktif' then now() end)
+  on conflict (user_id) do nothing;
+  return v_status;
+end $$;
+revoke all on function public.guru_buat(uuid, text, jsonb) from public, anon, authenticated;
+
+-- Pemicu pendaftaran: akun yang dibuat dari formulir Daftar EDUVERSE (metadata app = eduverse)
+-- otomatis tercatat sebagai guru. Akun dari aplikasi lain pada proyek Supabase yang sama tidak tersentuh.
+create or replace function public.guru_dari_auth()
+returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if coalesce(new.raw_user_meta_data ->> 'app', '') = 'eduverse' then
+    begin
+      perform public.guru_buat(new.id, new.email, new.raw_user_meta_data);
+      update auth.users set raw_user_meta_data = raw_user_meta_data - 'kode' where id = new.id;
+    exception when others then null;   -- pendaftaran akun tidak boleh gagal karena ini
+    end;
+  end if;
+  return new;
+end $$;
+revoke all on function public.guru_dari_auth() from public, anon, authenticated;
+drop trigger if exists eduverse_guru_baru on auth.users;
+create trigger eduverse_guru_baru after insert on auth.users for each row execute function public.guru_dari_auth();
+
+-- Melengkapi pendaftaran bagi akun yang sudah login tetapi belum tercatat sebagai guru
+-- (mis. akun yang dibuat di aplikasi lain pada proyek yang sama).
+create or replace function public.guru_daftar(p_nama text, p_nip text default null, p_wa text default null, p_mapel text default null, p_kode text default null)
+returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare v_uid uuid := auth.uid(); v_status text;
+begin
+  if v_uid is null then return jsonb_build_object('error', 'Silakan masuk terlebih dahulu.'); end if;
+  select status into v_status from public.guru where user_id = v_uid;
+  if found then return jsonb_build_object('status', v_status); end if;
+  if coalesce(trim(p_nama), '') = '' then return jsonb_build_object('error', 'Nama wajib diisi.'); end if;
+  v_status := public.guru_buat(v_uid, (select email from auth.users where id = v_uid),
+                jsonb_build_object('nama', p_nama, 'nip', p_nip, 'wa', p_wa, 'mapel', p_mapel, 'kode', p_kode));
+  return jsonb_build_object('status', v_status);
+end $$;
+grant execute on function public.guru_daftar(text, text, text, text, text) to authenticated;
+
+-- Profil Saya: guru mengubah data dirinya (bukan peran/status).
+create or replace function public.guru_profil(p_nama text, p_nip text, p_wa text, p_mapel text)
+returns jsonb
+language plpgsql security definer set search_path = public as $$
+begin
+  if coalesce(trim(p_nama), '') = '' then return jsonb_build_object('error', 'Nama wajib diisi.'); end if;
+  update public.guru set nama = left(trim(p_nama), 120), nip = left(nullif(trim(p_nip), ''), 40),
+         wa = left(nullif(trim(p_wa), ''), 20), mapel = left(nullif(trim(p_mapel), ''), 80)
+   where user_id = auth.uid();
+  if not found then return jsonb_build_object('error', 'Akun guru tidak ditemukan.'); end if;
+  return jsonb_build_object('ok', true);
+end $$;
+grant execute on function public.guru_profil(text, text, text, text) to authenticated;
+
+-- Admin utama pertama (dijalankan sekali di SQL Editor): select public.jadikan_admin('email@anda.com');
+create or replace function public.jadikan_admin(p_email text)
+returns text
+language plpgsql security definer set search_path = public as $$
+declare v_uid uuid;
+begin
+  select id into v_uid from auth.users where lower(email) = lower(trim(p_email));
+  if v_uid is null then
+    return 'Email ' || p_email || ' belum punya akun. Daftar dulu lewat tombol Daftar Akun Guru di aplikasi (atau Authentication > Users > Add user), lalu jalankan lagi.';
+  end if;
+  insert into public.guru (user_id, email, nama, peran, status, disetujui_pada)
+  values (v_uid, lower(trim(p_email)), split_part(p_email, '@', 1), 'admin', 'aktif', now())
+  on conflict (user_id) do update set peran = 'admin', status = 'aktif';
+  return 'Berhasil: ' || p_email || ' sekarang ADMIN UTAMA EDUVERSE.';
+end $$;
+revoke all on function public.jadikan_admin(text) from public, anon, authenticated;
 
 grant usage on schema public to anon, authenticated;
 grant execute on function public.is_guru() to anon, authenticated;
+grant execute on function public.is_admin() to anon, authenticated;
 
 
 -- =====================================================================
@@ -1059,7 +1252,7 @@ create or replace function public.media_daftar()
 returns jsonb
 language sql stable security definer set search_path = public as $$
   select coalesce(jsonb_agg(jsonb_build_object(
-           'id', md.id, 'judul', md.judul, 'deskripsi', md.deskripsi, 'file_path', md.file_path,
+           'id', md.id, 'judul', md.judul, 'deskripsi', md.deskripsi, 'file_path', md.file_path, 'url', md.url,
            'penilaian', md.penilaian, 'perlu_kode', md.kode_akses is not null, 'pengaturan', md.pengaturan,
            'tingkat', m.tingkat, 'semester', m.semester, 'materi', m.nama, 'materi_urutan', m.urutan,
            'tp_label', case when t.id is not null then 'TP' || t.no end, 'tp', t.deskripsi)
@@ -1229,11 +1422,11 @@ create or replace function public.sistem_cek()
 returns jsonb
 language plpgsql stable security definer set search_path = public as $$
 declare
-  tabel text[] := array['guru','kelas','siswa','jam_pelajaran','jadwal','pengumuman','tugas','absensi','jurnal',
+  tabel text[] := array['guru','madrasah','pengaturan_rahasia','kelas','siswa','jam_pelajaran','jadwal','pengumuman','tugas','absensi','jurnal',
                         'materi','tp','nilai_formatif','nilai_sumatif','pp_sesi','stimulus','soal_bank',
                         'cbt_tes','cbt_tes_kelas','cbt_tes_soal','cbt_sesi','cbt_jawaban','cbt_hasil_materi',
                         'cbt_hasil_tp','nilai_sas','media','media_hasil','sistem','sistem_riwayat'];
-  fungsi text[] := array['is_guru','cbt_token_hitung','cbt_token','cbt_opsi_asli','cbt_opsi_tampil','cbt_angka',
+  fungsi text[] := array['is_guru','is_admin','guru_jaga','guru_buat','guru_dari_auth','guru_daftar','guru_profil','jadikan_admin','cbt_token_hitung','cbt_token','cbt_opsi_asli','cbt_opsi_tampil','cbt_angka',
                          'cbt_skor_butir','cbt_butir','cbt_nilai','cbt_sisa','cbt_periksa','cbt_intro','cbt_mulai',
                          'cbt_ikrar','cbt_jawab','cbt_ping','cbt_lapor','cbt_umpan_tp','cbt_selesai','cbt_refleksi',
                          'cbt_tutup_sesi','cbt_nilai_ulang','cbt_ubah_kunci','cbt_ubah_kunci_json','cbt_anulir',
@@ -1260,7 +1453,9 @@ begin
                            (p.proname = 'cbt_butir' and not ('nilai' = any(coalesce(p.proargnames, '{}'))))
                         or (p.proname = 'cbt_jawab' and not ('p_jawaban' = any(coalesce(p.proargnames, '{}'))))
                         or (p.proname = 'cbt_intro' and not ('p_token' = any(coalesce(p.proargnames, '{}'))))
-                        or (p.proname = 'media_kirim' and p.prosrc not like '%v_pred%'))),
+                        or (p.proname = 'media_kirim' and p.prosrc not like '%v_pred%')
+                        or (p.proname = 'media_daftar' and p.prosrc not like '%md.url%')
+                        or (p.proname = 'is_guru' and p.prosrc not like '%status%'))),
     'bucket_kurang', (select coalesce(jsonb_agg(b), '[]'::jsonb) from unnest(bucket) b
                        where not exists (select 1 from storage.buckets sb where sb.id = b)),
     'riwayat', (select coalesce(jsonb_agg(jsonb_build_object('versi', r.versi, 'pada', r.dijalankan) order by r.dijalankan desc), '[]'::jsonb)
@@ -1291,17 +1486,23 @@ begin
 end $$;
 
 -- Catat versi skema (dibaca menu Pembaruan Sistem)
-insert into public.sistem (kunci, nilai, diperbarui) values ('versi_skema', '2026.11.20.2', now())
+insert into public.sistem (kunci, nilai, diperbarui) values ('versi_skema', '2026.12.17.1', now())
 on conflict (kunci) do update set nilai = excluded.nilai, diperbarui = now();
-insert into public.sistem_riwayat (versi) values ('2026.11.20.2');
+insert into public.sistem_riwayat (versi) values ('2026.12.17.1');
 
 notify pgrst, 'reload schema';
 
 -- ---------------------------------------------------------------------
--- DAFTARKAN AKUN GURU (sekali saja)
--- 1. Authentication > Users > Add user: isi email & kata sandi, centang Auto Confirm.
--- 2. Ganti email di bawah, hapus tanda -- di depan dua baris itu, lalu jalankan:
+-- ADMIN UTAMA (sekali saja, bagi proyek yang belum punya admin)
+-- Akun guru yang sudah ada sebelum versi 2026.12.17.1 otomatis menjadi admin.
+-- Untuk proyek baru:
+--   1. Buka aplikasi EDUVERSE > ikon guru > "Daftar Akun Guru", daftar dengan email Anda,
+--      lalu klik tautan verifikasi di email.
+--   2. Di SQL Editor jalankan (ganti emailnya):
+--        select public.jadikan_admin('email.anda@contoh.com');
+--   3. Masuk ke EDUVERSE; menu 👑 Admin muncul di dashboard. Guru lain cukup mendaftar sendiri.
 --
--- insert into public.guru (user_id, nama)
--- select id, 'Nama Guru, S.Pd.' from auth.users where email = 'EMAIL_GURU@contoh.com';
+-- PENGATURAN SUPABASE AUTH (Authentication > URL Configuration):
+--   Site URL dan Redirect URLs = alamat EDUVERSE (mis. https://nama.github.io/eduverse/),
+--   agar tautan verifikasi email & lupa kata sandi kembali ke aplikasi.
 -- ---------------------------------------------------------------------
