@@ -164,6 +164,11 @@
         .pin-card h3 { color: var(--color-dark-blue); margin: 8px 0 6px; font-size: 1.25rem; }
         .pin-card p { color: var(--text-muted); font-size: 0.85rem; margin-bottom: 16px; line-height: 1.4; }
         .pin-card input { text-align: center; letter-spacing: 6px; font-size: 1.2rem; font-weight: bold; }
+        .pin-card { max-height: 92vh; overflow-y: auto; }
+        #akun-isi input, #akun-isi select { letter-spacing: normal; font-size: 0.95rem; font-weight: normal; }
+        #akun-isi label { font-size: 0.78rem; font-weight: 600; color: var(--text-muted); margin: 2px 0 0; }
+        #akun-isi .pin-actions { margin-top: 12px; }
+        #akun-isi div input { text-align: left; }
         .pin-error { color: #ef4444; font-size: 0.8rem; font-weight: 600; min-height: 20px; margin: 8px 0; }
         .pin-actions { display: flex; gap: 10px; }
         .pin-actions button { flex: 1; }
@@ -351,16 +356,7 @@
 
     <div id="pin-modal" class="pin-overlay" onclick="if(event.target===this) closePin()">
         <div class="pin-card" id="pin-card" role="dialog" aria-modal="true" aria-labelledby="pin-title">
-            <div style="font-size:2.5rem;">🔐</div>
-            <h3 id="pin-title">Akses Khusus Guru</h3>
-            <p>Menu ini hanya dapat dibuka oleh guru. Masukkan PIN untuk melanjutkan.</p>
-            <input type="email" id="login-email" placeholder="Email guru" autocomplete="username" style="display:none; margin-bottom:8px; letter-spacing:normal; font-size:1rem;">
-            <input type="password" id="pin-input" placeholder="Kata sandi" autocomplete="current-password" onkeydown="if(event.key==='Enter') submitPin()" style="letter-spacing:normal; font-size:1rem;">
-            <div class="pin-error" id="pin-error"></div>
-            <div class="pin-actions">
-                <button class="btn-outline" onclick="closePin()">Batal</button>
-                <button class="btn-submit" onclick="submitPin()">Buka</button>
-            </div>
+            <div id="akun-isi"></div>
         </div>
     </div>
 
@@ -433,7 +429,8 @@
                         </div>
                         ${htmlBannerPembaruan()}
                         ${hariIniHtml}
-                        <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:16px;"><button class="btn-submit" style="flex:2; min-width:200px;" onclick="loadContent('kelola')">⚙️ Kelola Kelas &amp; Siswa</button><button class="btn-outline" style="flex:1; min-width:170px;" onclick="loadContent('pembaruan')">🛠️ Pembaruan Sistem${window.infoPembaruan && window.infoPembaruan.perluTindakan ? ' <span style="color:#dc2626;">●</span>' : ''}</button></div>
+                        <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:16px;"><button class="btn-submit" style="flex:2; min-width:200px;" onclick="loadContent('kelola')">⚙️ Kelola Kelas &amp; Siswa</button><button class="btn-outline" style="flex:1; min-width:150px;" onclick="loadContent('profil')">👤 Profil Saya</button></div>
+                        ${isAdmin() ? `<div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:8px;"><button class="btn-outline" style="flex:1; min-width:170px;" onclick="loadContent('admin')">👑 Menu Admin${window.jmlMenunggu ? ` <span id="dot-admin" style="background:#dc2626; color:#fff; border-radius:10px; padding:0 7px; font-size:0.75rem;">${window.jmlMenunggu}</span>` : ''}</button><button class="btn-outline" style="flex:1; min-width:170px;" onclick="loadContent('pembaruan')">🛠️ Pembaruan Sistem${window.infoPembaruan && window.infoPembaruan.perluTindakan ? ' <span style="color:#dc2626;">●</span>' : ''}</button></div>` : ''}
                         <p style="text-align:center; font-size:0.72rem; color:var(--text-muted); margin-top:10px;">EDUVERSE versi ${APP_VERSI}</p>
                     `;
                 }
@@ -660,6 +657,14 @@
             pembaruan: {
                 url: "Dashboard / Pembaruan Sistem",
                 getHtml: () => htmlPembaruan()
+            },
+            admin: {
+                url: "Dashboard / Menu Admin",
+                getHtml: () => htmlAdmin()
+            },
+            profil: {
+                url: "Dashboard / Profil Saya",
+                getHtml: () => htmlProfil()
             },
             kelola: {
                 url: "Dashboard / Kelola Kelas & Siswa",
@@ -891,88 +896,347 @@
         } catch (e) { console.error(e); }
         const esc = (v) => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-        // === KUNCI MENU: hanya Modul (MPI) terbuka untuk murid ===
-        const GURU_PIN = '123456'; // GANTI PIN INI
-        const GURU_MENUS = ['home', 'absen', 'jurnal', 'nilai', 'kelola', 'pembaruan'];
+        // === AKUN GURU & ADMIN ===
+        // Guru mendaftar sendiri (Supabase Auth). Akun aktif langsung bila memasukkan kode pendaftaran yang benar,
+        // atau setelah disetujui admin. Hak akses dijaga RLS di database (is_guru / is_admin).
+        const GURU_MENUS = ['home', 'absen', 'jurnal', 'nilai', 'kelola', 'pembaruan', 'admin', 'profil'];
+        const ADMIN_MENUS = ['admin', 'pembaruan'];
+        const MAPEL_MA = ["Al-Qur'an Hadis", 'Akidah Akhlak', 'Fikih', 'Sejarah Kebudayaan Islam', 'Bahasa Arab', 'Pendidikan Pancasila', 'Bahasa Indonesia', 'Matematika', 'Matematika Tingkat Lanjut', 'Bahasa Inggris', 'Bahasa Inggris Tingkat Lanjut', 'Fisika', 'Kimia', 'Biologi', 'Sejarah', 'Ekonomi', 'Sosiologi', 'Geografi', 'Antropologi', 'Informatika', 'Seni Budaya', 'PJOK', 'Prakarya dan Kewirausahaan', 'Bimbingan Konseling', 'Muatan Lokal'];
+        const NAMA_STATUS = { menunggu: 'Menunggu', aktif: 'Aktif', nonaktif: 'Nonaktif', ditolak: 'Ditolak' };
         let guruAuth = false;
         let pendingMenu = null;
-        if (!sb) { try { guruAuth = sessionStorage.getItem('guruAuth') === '1'; } catch (e) {} }
+        const isAdmin = () => !!(guruAuth && window.guruSaya && window.guruSaya.peran === 'admin');
 
-        function applyGuruMode() { document.body.classList.toggle('guru-mode', guruAuth); }
+        function applyGuruMode() { document.body.classList.toggle('guru-mode', guruAuth); document.body.classList.toggle('admin-mode', isAdmin()); }
+        const alamatApp = () => location.origin + location.pathname;
+        function opsiMapel(pilih) {
+            const ada = !pilih || MAPEL_MA.includes(pilih);
+            return '<option value="">— Pilih mapel —</option>' + MAPEL_MA.map(m => `<option ${m === pilih ? 'selected' : ''}>${esc(m)}</option>`).join('') + `<option value="__lain" ${ada ? '' : 'selected'}>Lainnya…</option>`;
+        }
+        function nilaiMapel(pfx) {
+            const s = document.getElementById(pfx + '-mapel'), l = document.getElementById(pfx + '-mapel-lain');
+            return s.value === '__lain' ? (l ? l.value.trim() : '') : s.value;
+        }
+        const inputMapel = (pfx, pilih) => `<select id="${pfx}-mapel" onchange="document.getElementById('${pfx}-mapel-lain').style.display = this.value === '__lain' ? '' : 'none'">${opsiMapel(pilih)}</select>
+            <input id="${pfx}-mapel-lain" placeholder="Nama mapel" value="${esc(pilih && !MAPEL_MA.includes(pilih) ? pilih : '')}" style="${pilih && !MAPEL_MA.includes(pilih) ? '' : 'display:none;'} margin-top:6px;">`;
 
-        function openPin(menu) {
+        // ---- Jendela akun: masuk / daftar / lupa / sandi baru / status ----
+        function viewAkun(v, info) {
+            const el = document.getElementById('akun-isi'), card = document.getElementById('pin-card');
+            card.style.maxWidth = v === 'daftar' || v === 'lengkapi' ? '440px' : '360px';
+            const e = (t) => `<div class="pin-error" id="akun-error">${t || ''}</div>`;
+            const tautan = (t, fn) => `<a href="#" onclick="event.preventDefault(); ${fn}" style="color:var(--color-blue); font-size:0.82rem;">${t}</a>`;
+            if (!sb) { el.innerHTML = '<div style="font-size:2.5rem;">⚙️</div><h3>Koneksi belum diatur</h3><p>Isi SUPABASE_URL dan SUPABASE_ANON_KEY di index.html agar guru dapat masuk.</p><div class="pin-actions"><button class="btn-outline" onclick="closePin()">Tutup</button></div>'; return; }
+            if (v === 'masuk') el.innerHTML = `<div style="font-size:2.5rem;">🔐</div><h3 id="pin-title">Masuk Guru</h3><p>Menu ini khusus guru. Masuk dengan akun EDUVERSE Anda.</p>
+                <input type="email" id="login-email" placeholder="Email" autocomplete="username" value="${esc(info || '')}" style="margin-bottom:8px;">
+                <input type="password" id="pin-input" placeholder="Kata sandi" autocomplete="current-password" onkeydown="if(event.key==='Enter') submitPin()">
+                ${e()}<div class="pin-actions"><button class="btn-outline" onclick="closePin()">Batal</button><button class="btn-submit" id="akun-tombol" onclick="submitPin()">Masuk</button></div>
+                <div style="display:flex; justify-content:space-between; gap:8px; margin-top:14px; flex-wrap:wrap;">${tautan('Lupa kata sandi?', "viewAkun('lupa', document.getElementById('login-email').value)")}${tautan('Belum punya akun? <b>Daftar</b>', "viewAkun('daftar')")}</div>`;
+            else if (v === 'daftar') el.innerHTML = `<div style="font-size:2rem;">📝</div><h3>Daftar Akun Guru</h3><p>Isi data diri Anda. Dengan <b>kode pendaftaran</b> dari admin madrasah, akun langsung aktif; tanpa kode, akun menunggu persetujuan admin.</p>
+                <div style="text-align:left; display:grid; gap:6px;">
+                <label>Nama lengkap & gelar *</label><input id="dft-nama" autocomplete="name" placeholder="mis. Siti Aminah, S.Pd.">
+                <label>NIP / NUPTK</label><input id="dft-nip" inputmode="numeric" placeholder="opsional">
+                <label>Mata pelajaran yang diampu *</label>${inputMapel('dft', '')}
+                <label>Nomor WhatsApp</label><input id="dft-wa" inputmode="tel" placeholder="08…">
+                <label>Email *</label><input type="email" id="dft-email" autocomplete="username" value="${esc(info || '')}">
+                <label>Kata sandi * (min. 8 karakter)</label><input type="password" id="dft-sandi" autocomplete="new-password">
+                <label>Ulangi kata sandi *</label><input type="password" id="dft-sandi2" autocomplete="new-password">
+                <label>Kode pendaftaran</label><input id="dft-kode" autocomplete="off" placeholder="opsional, dari admin" style="text-transform:uppercase;"></div>
+                ${e()}<div class="pin-actions"><button class="btn-outline" onclick="viewAkun('masuk')">Kembali</button><button class="btn-submit" id="akun-tombol" onclick="daftarGuru()">Daftar</button></div>`;
+            else if (v === 'lupa') el.innerHTML = `<div style="font-size:2.5rem;">🔑</div><h3>Lupa Kata Sandi</h3><p>Masukkan email akun Anda. Tautan untuk membuat kata sandi baru akan dikirim ke email tersebut.</p>
+                <input type="email" id="lupa-email" placeholder="Email" value="${esc(info || '')}">
+                ${e()}<div class="pin-actions"><button class="btn-outline" onclick="viewAkun('masuk')">Kembali</button><button class="btn-submit" id="akun-tombol" onclick="lupaSandi()">Kirim Tautan</button></div>`;
+            else if (v === 'sandibaru') el.innerHTML = `<div style="font-size:2.5rem;">🔑</div><h3>Buat Kata Sandi Baru</h3><p>Masukkan kata sandi baru untuk akun Anda.</p>
+                <input type="password" id="baru-sandi" placeholder="Kata sandi baru (min. 8)" autocomplete="new-password" style="margin-bottom:8px;"><input type="password" id="baru-sandi2" placeholder="Ulangi kata sandi" autocomplete="new-password">
+                ${e()}<div class="pin-actions"><button class="btn-submit" id="akun-tombol" onclick="simpanSandiBaru()">Simpan</button></div>`;
+            else if (v === 'lengkapi') el.innerHTML = `<div style="font-size:2rem;">📝</div><h3>Lengkapi Pendaftaran Guru</h3><p>Akun <b>${esc(info || '')}</b> belum terdaftar sebagai guru EDUVERSE. Lengkapi data berikut.</p>
+                <div style="text-align:left; display:grid; gap:6px;"><label>Nama lengkap & gelar *</label><input id="lkp-nama"><label>NIP / NUPTK</label><input id="lkp-nip"><label>Mata pelajaran *</label>${inputMapel('lkp', '')}<label>Nomor WhatsApp</label><input id="lkp-wa"><label>Kode pendaftaran</label><input id="lkp-kode" placeholder="opsional" style="text-transform:uppercase;"></div>
+                ${e()}<div class="pin-actions"><button class="btn-outline" onclick="batalAkun()">Batal</button><button class="btn-submit" id="akun-tombol" onclick="lengkapiGuru()">Kirim</button></div>`;
+            else if (v === 'status') {
+                const ST = {
+                    menunggu: ['⏳', 'Menunggu Persetujuan', 'Akun Anda sudah terdaftar dan sedang menunggu persetujuan admin madrasah. Anda dapat masuk setelah disetujui. Hubungi admin/operator bila perlu segera.'],
+                    nonaktif: ['⏸️', 'Akun Dinonaktifkan', 'Akun Anda sedang dinonaktifkan oleh admin madrasah. Hubungi admin untuk mengaktifkannya kembali.'],
+                    ditolak: ['✖️', 'Pendaftaran Ditolak', 'Pendaftaran akun Anda tidak disetujui admin. Hubungi admin madrasah bila ini keliru.'],
+                    cekemail: ['📧', 'Cek Email Anda', 'Kami mengirim tautan verifikasi ke email Anda. Klik tautan itu untuk mengaktifkan akun' + (info && info.kode ? '. Karena kode pendaftaran Anda benar, akun langsung bisa dipakai setelah verifikasi.' : ', lalu tunggu persetujuan admin (kecuali Anda memasukkan kode pendaftaran yang benar).') + ' Tidak ada email? Periksa folder Spam.'],
+                    terkirim: ['📧', 'Tautan Terkirim', 'Bila email terdaftar, tautan untuk membuat kata sandi baru sudah dikirim. Buka email Anda (periksa juga folder Spam).']
+                };
+                const [ik, jd, ps] = ST[typeof info === 'string' ? info : info.status] || ST.menunggu;
+                el.innerHTML = `<div style="font-size:2.5rem;">${ik}</div><h3>${jd}</h3><p>${ps}</p><div class="pin-actions"><button class="btn-submit" onclick="batalAkun()">Mengerti</button></div>`;
+            }
+            const f = el.querySelector('input'); if (f) setTimeout(() => f.focus(), 50);
+        }
+        function errAkun(t) {
+            const er = document.getElementById('akun-error'); if (er) er.textContent = t;
+            const card = document.getElementById('pin-card'); card.classList.remove('shake'); card.offsetWidth; card.classList.add('shake');
+        }
+        function tombolAkun(teks) { const b = document.getElementById('akun-tombol'); if (b) { b.disabled = !!teks; if (teks) { b.dataset.asli = b.dataset.asli || b.textContent; b.textContent = teks; } else if (b.dataset.asli) b.textContent = b.dataset.asli; } }
+        function openPin(menu, view, info) {
             pendingMenu = menu;
-            const input = document.getElementById('pin-input');
-            input.value = '';
-            document.getElementById('pin-error').textContent = '';
-            document.getElementById('login-email').style.display = sb ? 'block' : 'none';
-            input.placeholder = sb ? 'Kata sandi' : 'PIN (mode demo)';
+            viewAkun(view || 'masuk', info);
             document.getElementById('pin-modal').classList.add('show');
-            setTimeout(() => input.focus(), 50);
         }
-        function closePin() {
-            document.getElementById('pin-modal').classList.remove('show');
-            pendingMenu = null;
-        }
+        function closePin() { document.getElementById('pin-modal').classList.remove('show'); pendingMenu = null; }
+        async function batalAkun() { closePin(); if (sb && !guruAuth) { try { await sb.auth.signOut(); } catch (e) {} } }
+        // Status akun guru yang sedang login: 'aktif' | 'menunggu' | 'nonaktif' | 'ditolak' | null (belum terdaftar)
         async function cekGuru(user) {
-            if (!sb || !user) return false;
-            const { data, error } = await sb.from('guru').select('user_id, nama').eq('user_id', user.id).maybeSingle();
-            if (!error && data) { window.guruNama = data.nama || ''; return true; }
-            return false;
+            if (!sb || !user) return null;
+            const { data, error } = await sb.from('guru').select('user_id, nama, email, nip, wa, mapel, peran, status').eq('user_id', user.id).maybeSingle();
+            if (error || !data) { window.guruSaya = null; return null; }
+            window.guruSaya = Object.assign({ email: user.email }, data);
+            window.guruNama = data.nama || '';
+            return data.status || 'aktif';
+        }
+        async function masukMode(target, sambut) {
+            guruAuth = true;
+            applyGuruMode();
+            perbaruiTitik();
+            if (isAdmin()) { cekPembaruanSenyap(); hitungMenunggu(); }
+            closePin();
+            if (sambut) showToast('Selamat datang' + (window.guruNama ? ', ' + window.guruNama : '') + '!');
+            renderContent(target || 'home');
         }
         async function submitPin() {
-            const input = document.getElementById('pin-input');
-            const err = document.getElementById('pin-error');
-            let ok = false, pesan = 'PIN salah. Silakan coba lagi.';
-            if (sb) {
-                err.textContent = 'Memeriksa...';
-                const email = document.getElementById('login-email').value.trim();
-                const { data, error } = await sb.auth.signInWithPassword({ email, password: input.value });
-                if (error) { pesan = /invalid login/i.test(error.message) ? 'Email atau kata sandi salah.' : /not confirmed/i.test(error.message) ? 'Email belum dikonfirmasi. Di Supabase: Authentication > Users > pilih akun > Confirm user.' : 'Gagal masuk: ' + error.message; }
-                else if (await cekGuru(data.user)) { ok = true; }
-                else { await sb.auth.signOut(); pesan = 'Akun ini bukan akun guru.'; }
-            } else {
-                ok = (input.value === GURU_PIN);
+            const email = document.getElementById('login-email').value.trim(), sandi = document.getElementById('pin-input').value;
+            if (!email || !sandi) { errAkun('Isi email dan kata sandi.'); return; }
+            tombolAkun('Memeriksa…');
+            const { data, error } = await sb.auth.signInWithPassword({ email, password: sandi });
+            tombolAkun('');
+            if (error) { document.getElementById('pin-input').value = ''; errAkun(/invalid login/i.test(error.message) ? 'Email atau kata sandi salah.' : /not confirmed/i.test(error.message) ? 'Email belum diverifikasi. Buka email Anda dan klik tautan verifikasi.' : 'Gagal masuk: ' + error.message); return; }
+            const st = await cekGuru(data.user), target = pendingMenu;
+            if (st === 'aktif') { masukMode(target, true); return; }
+            if (st === null) { viewAkun('lengkapi', data.user.email); return; }
+            await sb.auth.signOut(); viewAkun('status', st);
+        }
+        async function daftarGuru() {
+            const v = (id) => document.getElementById(id).value.trim();
+            const d = { nama: v('dft-nama'), nip: v('dft-nip'), mapel: nilaiMapel('dft'), wa: v('dft-wa'), email: v('dft-email'), sandi: document.getElementById('dft-sandi').value, sandi2: document.getElementById('dft-sandi2').value, kode: v('dft-kode').toUpperCase() };
+            if (!d.nama || !d.mapel || !d.email) { errAkun('Lengkapi nama, mata pelajaran, dan email.'); return; }
+            if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email)) { errAkun('Format email tidak valid.'); return; }
+            if (d.sandi.length < 8) { errAkun('Kata sandi minimal 8 karakter.'); return; }
+            if (d.sandi !== d.sandi2) { errAkun('Ulangan kata sandi tidak sama.'); return; }
+            tombolAkun('Mendaftarkan…');
+            const { data, error } = await sb.auth.signUp({ email: d.email, password: d.sandi, options: { emailRedirectTo: alamatApp(), data: { app: 'eduverse', nama: d.nama, nip: d.nip || null, mapel: d.mapel, wa: d.wa || null, kode: d.kode || null } } });
+            tombolAkun('');
+            if (error) { errAkun(/already registered|already exists/i.test(error.message) ? 'Email ini sudah terdaftar. Silakan masuk, atau gunakan Lupa kata sandi.' : /rate limit/i.test(error.message) ? 'Terlalu banyak percobaan. Coba lagi beberapa menit lagi.' : /password/i.test(error.message) ? 'Kata sandi ditolak: ' + error.message : 'Pendaftaran gagal: ' + error.message); return; }
+            if (data && data.user && Array.isArray(data.user.identities) && !data.user.identities.length) { errAkun('Email ini sudah terdaftar. Silakan masuk, atau gunakan Lupa kata sandi.'); return; }
+            if (data && data.session) {   // verifikasi email dimatikan di Supabase
+                const st = await cekGuru(data.user);
+                if (st === 'aktif') { masukMode(pendingMenu, true); return; }
+                await sb.auth.signOut(); viewAkun('status', st || 'menunggu'); return;
             }
-            if (ok) {
-                guruAuth = true;
-                if (!sb) { try { sessionStorage.setItem('guruAuth', '1'); } catch (e) {} }
-                applyGuruMode();
-                perbaruiTitik();
-                cekPembaruanSenyap();
-                const target = pendingMenu || 'home';
-                closePin();
-                showToast('Mode guru aktif. Selamat datang' + (window.guruNama ? ', ' + window.guruNama : '') + '!');
-                renderContent(target);
-            } else {
-                err.textContent = pesan;
-                input.value = '';
-                const card = document.getElementById('pin-card');
-                card.classList.remove('shake'); card.offsetWidth; card.classList.add('shake');
-                input.focus();
-            }
+            viewAkun('status', { status: 'cekemail', kode: !!d.kode });
+        }
+        async function lengkapiGuru() {
+            const v = (id) => document.getElementById(id).value.trim();
+            const nama = v('lkp-nama'), mapel = nilaiMapel('lkp');
+            if (!nama || !mapel) { errAkun('Lengkapi nama dan mata pelajaran.'); return; }
+            tombolAkun('Mengirim…');
+            const { data, error } = await sb.rpc('guru_daftar', { p_nama: nama, p_nip: v('lkp-nip') || null, p_wa: v('lkp-wa') || null, p_mapel: mapel, p_kode: v('lkp-kode').toUpperCase() || null });
+            tombolAkun('');
+            if (error || (data && data.error)) { errAkun(error ? 'Gagal: ' + error.message + ' (admin perlu menjalankan supabase_eduverse.sql)' : data.error); return; }
+            const { data: u } = await sb.auth.getUser();
+            const st = await cekGuru(u && u.user);
+            if (st === 'aktif') { masukMode(pendingMenu, true); return; }
+            await sb.auth.signOut(); viewAkun('status', st || 'menunggu');
+        }
+        async function lupaSandi() {
+            const email = document.getElementById('lupa-email').value.trim();
+            if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { errAkun('Masukkan email yang valid.'); return; }
+            tombolAkun('Mengirim…');
+            const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: alamatApp() });
+            tombolAkun('');
+            if (error && !/rate limit/i.test(error.message)) { errAkun('Gagal: ' + error.message); return; }
+            if (error) { errAkun('Terlalu banyak permintaan. Coba lagi beberapa menit lagi.'); return; }
+            viewAkun('status', 'terkirim');
+        }
+        async function simpanSandiBaru() {
+            const a = document.getElementById('baru-sandi').value, b = document.getElementById('baru-sandi2').value;
+            if (a.length < 8) { errAkun('Kata sandi minimal 8 karakter.'); return; }
+            if (a !== b) { errAkun('Ulangan kata sandi tidak sama.'); return; }
+            tombolAkun('Menyimpan…');
+            const { data, error } = await sb.auth.updateUser({ password: a });
+            tombolAkun('');
+            if (error) { errAkun('Gagal: ' + error.message); return; }
+            showToast('Kata sandi baru tersimpan.');
+            const st = await cekGuru(data.user);
+            if (st === 'aktif') { masukMode('home', false); return; }
+            if (st === null) { viewAkun('lengkapi', data.user.email); return; }
+            await sb.auth.signOut(); viewAkun('status', st);
         }
         async function lockGuru() {
-            guruAuth = false;
+            guruAuth = false; window.guruSaya = null;
             if (sb) { try { await sb.auth.signOut(); } catch (e) {} }
-            try { sessionStorage.removeItem('guruAuth'); } catch (e) {}
             applyGuruMode();
             closeDashboard();
-            showToast('Mode guru dikunci kembali.');
+            showToast('Anda telah keluar dari mode guru.');
         }
         if (sb) {
+            const dariTautan = /type=(recovery|signup|magiclink|invite)|access_token=|[?&]code=/.test(location.hash + location.search);
+            try { sb.auth.onAuthStateChange((ev) => { if (ev === 'PASSWORD_RECOVERY') openPin(null, 'sandibaru'); }); } catch (e) { console.error(e); }
             sb.auth.getSession().then(async ({ data }) => {
-                if (data.session && await cekGuru(data.session.user)) {
-                    guruAuth = true; applyGuruMode(); perbaruiTitik();
+                if (!data.session || /type=recovery/.test(location.hash + location.search)) return;
+                const st = await cekGuru(data.session.user);
+                if (st === 'aktif') {
                     let buka = null; try { buka = sessionStorage.getItem('eduverse_buka_setelah_muat'); sessionStorage.removeItem('eduverse_buka_setelah_muat'); } catch (e) {}
-                    if (buka) renderContent(buka); else cekPembaruanSenyap();
+                    guruAuth = true; applyGuruMode(); perbaruiTitik();
+                    if (isAdmin()) hitungMenunggu();
+                    if (buka) renderContent(buka); else { if (isAdmin()) cekPembaruanSenyap(); if (dariTautan) { showToast('Email terverifikasi. Selamat datang' + (window.guruNama ? ', ' + window.guruNama : '') + '!'); renderContent('home'); } }
+                } else if (dariTautan) {
+                    if (st === null) openPin(null, 'lengkapi', data.session.user.email);
+                    else { await sb.auth.signOut(); openPin(null, 'status', st); }
                 }
+                if (dariTautan) try { history.replaceState(null, '', alamatApp()); } catch (e) {}
             });
         }
+        // Identitas madrasah dari database (diatur admin); dipakai di kop & tanda tangan cetakan.
+        async function muatMadrasah() {
+            if (!sb) return;
+            try {
+                const { data } = await sb.from('madrasah').select('*').eq('id', 1).maybeSingle();
+                if (data) { window.madrasah = data; if (data.nama) NAMA_SEKOLAH = data.nama; if (data.kota) KOTA_TTD = data.kota; }
+            } catch (e) {}
+        }
+        async function hitungMenunggu() {
+            if (!sb || !isAdmin()) return;
+            const { data } = await sb.from('guru').select('user_id').eq('status', 'menunggu');
+            window.jmlMenunggu = (data || []).length;
+            const d = document.getElementById('dot-admin'); if (d) d.textContent = window.jmlMenunggu ? window.jmlMenunggu : '';
+        }
+
+        // ---- Menu Admin ----
+        async function htmlAdmin() {
+            if (!isAdmin()) return '<p>Menu ini khusus admin.</p>';
+            window.adminState = window.adminState || { tab: 'akun', filter: 'menunggu' };
+            const st = window.adminState;
+            const tab = (k, t) => `<button class="btn-outline" style="${st.tab === k ? 'background:var(--color-blue); color:#fff; border-color:var(--color-blue);' : ''}" onclick="window.adminState.tab='${k}'; renderContent('admin')">${t}</button>`;
+            await hitungMenunggu();
+            const isi = st.tab === 'kode' ? await htmlAdminKode() : st.tab === 'madrasah' ? htmlAdminMadrasah() : await htmlAdminAkun(st);
+            return `<h2 class="view-title">👑 Menu Admin</h2><div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px;">${tab('akun', '👥 Akun Guru' + (window.jmlMenunggu ? ` <span style="background:#dc2626; color:#fff; border-radius:10px; padding:0 7px; font-size:0.75rem;">${window.jmlMenunggu}</span>` : ''))}${tab('kode', '🔑 Kode Pendaftaran')}${tab('madrasah', '🏫 Identitas Madrasah')}</div>` + isi;
+        }
+        async function htmlAdminAkun(st) {
+            const { data, error } = await sb.from('guru').select('user_id, nama, email, nip, wa, mapel, peran, status, dibuat_pada').order('dibuat_pada', { ascending: false });
+            if (error) return `<p style="color:#b91c1c;">Gagal memuat: ${esc(error.message)}. Jalankan supabase_eduverse.sql terbaru.</p>`;
+            window.adminGuru = data;
+            const n = (s) => data.filter(g => s === 'semua' || (s === 'lain' ? ['nonaktif', 'ditolak'].includes(g.status) : g.status === s)).length;
+            const chip = (k, t) => `<button class="btn-outline" style="padding:4px 12px; ${st.filter === k ? 'background:var(--color-dark-blue); color:#fff;' : ''}" onclick="window.adminState.filter='${k}'; renderContent('admin')">${t} (${n(k)})</button>`;
+            const daftar = data.filter(g => st.filter === 'semua' || (st.filter === 'lain' ? ['nonaktif', 'ditolak'].includes(g.status) : g.status === st.filter));
+            const saya = window.guruSaya && window.guruSaya.user_id;
+            const b = (t, fn, warna) => `<button class="btn-outline" style="padding:3px 9px; font-size:0.78rem;${warna ? ' color:' + warna + '; border-color:' + warna + ';' : ''}" onclick="${fn}">${t}</button>`;
+            const aksi = (g) => {
+                const id = `'${g.user_id}'`;
+                if (g.status === 'menunggu') return b('✅ Setujui', `ubahGuru(${id}, { status: 'aktif' })`, '#16a34a') + b('✖ Tolak', `ubahGuru(${id}, { status: 'ditolak' }, 'Tolak pendaftaran ini?')`, '#b91c1c');
+                if (g.status === 'aktif') return (g.peran === 'admin' ? b('⬇ Jadikan Guru', `ubahGuru(${id}, { peran: 'guru' }, 'Cabut hak admin akun ini?')`) : b('👑 Jadikan Admin', `ubahGuru(${id}, { peran: 'admin' }, 'Jadikan akun ini admin? Admin dapat mengelola semua akun dan data.')`))
+                    + (g.user_id === saya ? '' : b('⏸ Nonaktifkan', `ubahGuru(${id}, { status: 'nonaktif' }, 'Nonaktifkan akun ini? Guru tidak dapat masuk sampai diaktifkan kembali.')`, '#b45309'))
+                    + (g.email ? b('🔑 Reset sandi', `resetSandiGuru('${esc(g.email)}')`) : '');
+                return b('▶ Aktifkan', `ubahGuru(${id}, { status: 'aktif' })`, '#16a34a');
+            };
+            const wa = (w) => { const d = String(w || '').replace(/\D/g, '').replace(/^0/, '62'); return d ? `<a href="https://wa.me/${d}" target="_blank" rel="noopener">${esc(w)}</a>` : '-'; };
+            const baris = daftar.map(g => `<tr><td style="text-align:left;"><b>${esc(g.nama || '-')}</b>${g.user_id === saya ? ' <small>(Anda)</small>' : ''}<div style="font-size:0.75rem; color:var(--text-muted);">${esc(g.email || '')}${g.nip ? ' • NIP ' + esc(g.nip) : ''}</div></td><td>${esc(g.mapel || '-')}</td><td>${wa(g.wa)}</td><td>${g.peran === 'admin' ? '👑 Admin' : 'Guru'}</td><td><span class="abs-chip ${g.status === 'aktif' ? 'Hadir' : g.status === 'menunggu' ? 'Terlambat' : 'Alpa'}">${NAMA_STATUS[g.status] || g.status}</span></td><td style="font-size:0.75rem;">${g.dibuat_pada ? new Date(g.dibuat_pada).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }) : '-'}</td><td><div style="display:flex; gap:4px; flex-wrap:wrap; justify-content:center;">${aksi(g)}</div></td></tr>`).join('');
+            return `<div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px;">${chip('menunggu', '⏳ Menunggu')}${chip('aktif', '✅ Aktif')}${chip('lain', '⏸ Nonaktif/Ditolak')}${chip('semua', 'Semua')}</div>
+                ${daftar.length ? `<div style="overflow-x:auto;"><table class="nl-tabel"><tr><th>Guru</th><th>Mapel</th><th>WhatsApp</th><th>Peran</th><th>Status</th><th>Terdaftar</th><th>Aksi</th></tr>${baris}</table></div>` : `<p style="color:var(--text-muted);">${st.filter === 'menunggu' ? 'Tidak ada pendaftar yang menunggu persetujuan. 👍' : 'Tidak ada akun.'}</p>`}
+                <p style="font-size:0.78rem; color:var(--text-muted); margin-top:10px;">Guru mendaftar sendiri lewat ikon guru → <b>Daftar</b>. Bagikan kode pendaftaran (tab 🔑) agar akun langsung aktif. Akun tidak dihapus agar riwayat datanya tetap aman; gunakan Nonaktifkan.</p>`;
+        }
+        async function ubahGuru(id, isi, tanya) {
+            if (tanya && !confirm(tanya)) return;
+            const { error } = await sb.from('guru').update(isi).eq('user_id', id);
+            if (error) { showToast(/minimal satu admin/i.test(error.message) ? 'Harus ada minimal satu admin aktif. Angkat admin lain terlebih dahulu.' : 'Gagal: ' + error.message, true); return; }
+            showToast(isi.status === 'aktif' ? 'Akun diaktifkan.' : isi.status === 'ditolak' ? 'Pendaftaran ditolak.' : isi.status === 'nonaktif' ? 'Akun dinonaktifkan.' : isi.peran === 'admin' ? 'Akun dijadikan admin.' : 'Hak admin dicabut.');
+            if (window.guruSaya && id === window.guruSaya.user_id && isi.peran === 'guru') { window.guruSaya.peran = 'guru'; applyGuruMode(); renderContent('home'); return; }
+            renderContent('admin');
+        }
+        async function resetSandiGuru(email) {
+            if (!confirm('Kirim tautan buat kata sandi baru ke ' + email + '?')) return;
+            const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: alamatApp() });
+            showToast(error ? 'Gagal: ' + error.message : 'Tautan reset kata sandi dikirim ke ' + email + '.', !!error);
+        }
+        async function htmlAdminKode() {
+            const { data, error } = await sb.from('pengaturan_rahasia').select('kode_daftar, kode_aktif').eq('id', 1).maybeSingle();
+            if (error) return `<p style="color:#b91c1c;">Gagal memuat: ${esc(error.message)}</p>`;
+            const k = data || {}, url = alamatApp();
+            const undangan = `Assalamu'alaikum Bapak/Ibu Guru. Silakan daftar akun EDUVERSE ${NAMA_SEKOLAH}:\n1. Buka ${url}\n2. Klik ikon guru → Daftar\n3. Isi data diri dan kode pendaftaran: ${k.kode_daftar || '(kode)'}\n4. Klik tautan verifikasi di email Anda.`;
+            return `<div style="max-width:560px;">
+                <p style="font-size:0.85rem; margin-bottom:10px;">Guru yang memasukkan kode ini saat mendaftar <b>langsung aktif</b>. Tanpa kode (atau bila kode dimatikan), akun <b>menunggu persetujuan</b> di tab Akun Guru. Ganti kode tiap tahun ajaran agar tidak dipakai orang luar.</p>
+                <label>Kode pendaftaran</label><div style="display:flex; gap:6px;"><input id="kd-kode" value="${esc(k.kode_daftar || '')}" style="text-transform:uppercase; letter-spacing:2px; font-weight:700;" maxlength="32"><button class="btn-outline" onclick="document.getElementById('kd-kode').value = buatKodeAcak()">🎲 Acak</button></div>
+                <label style="display:flex; align-items:center; gap:8px; margin-top:10px; font-weight:400;"><input type="checkbox" id="kd-aktif" ${k.kode_aktif ? 'checked' : ''} style="width:auto;"> Kode berlaku (akun dengan kode ini langsung aktif)</label>
+                <button class="btn-submit" style="margin-top:12px;" onclick="simpanKodeDaftar()">💾 Simpan Kode</button>
+                ${k.kode_daftar && k.kode_aktif ? `<div style="margin-top:16px; padding:12px; border:1px dashed var(--color-blue); border-radius:8px;"><b style="font-size:0.85rem;">📣 Pesan undangan untuk grup guru</b><pre id="kd-undangan" style="white-space:pre-wrap; font-family:inherit; font-size:0.82rem; margin:6px 0;">${esc(undangan)}</pre><div style="display:flex; gap:6px; flex-wrap:wrap;"><button class="btn-outline" onclick="navigator.clipboard.writeText(document.getElementById('kd-undangan').textContent).then(() => showToast('Pesan disalin.'), () => showToast('Salin manual pesan di atas.', true))">📋 Salin</button><a class="btn-outline" style="text-decoration:none;" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(undangan)}">💬 Kirim via WhatsApp</a></div></div>` : ''}</div>`;
+        }
+        function buatKodeAcak() { const h = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', a = new Uint32Array(6); crypto.getRandomValues(a); return 'EDU-' + [...a].map(x => h[x % h.length]).join(''); }
+        async function simpanKodeDaftar() {
+            const kode = document.getElementById('kd-kode').value.trim().toUpperCase(), aktif = document.getElementById('kd-aktif').checked;
+            if (aktif && kode.length < 6) { showToast('Kode minimal 6 karakter agar tidak mudah ditebak.', true); return; }
+            const { error } = await sb.from('pengaturan_rahasia').update({ kode_daftar: kode || null, kode_aktif: aktif && !!kode, diperbarui: new Date().toISOString() }).eq('id', 1);
+            showToast(error ? 'Gagal: ' + error.message : 'Kode pendaftaran disimpan.', !!error);
+            if (!error) renderContent('admin');
+        }
+        function htmlAdminMadrasah() {
+            const m = window.madrasah || {}, f = (id, lb, v, ph) => `<label>${lb}</label><input id="mdr-${id}" value="${esc(v || '')}" placeholder="${ph || ''}">`;
+            return `<div style="max-width:560px; display:grid; gap:6px;">
+                <p style="font-size:0.85rem;">Dipakai pada kop dan tanda tangan dokumen cetak (jurnal, laporan, kartu soal, berita acara).</p>
+                ${f('nama', 'Nama madrasah *', m.nama, 'MAN 1 Boalemo')}${f('alamat', 'Alamat', m.alamat)}${f('kota', 'Kota/kabupaten (tempat tanda tangan) *', m.kota, 'Boalemo')}
+                ${f('kepala', 'Nama Kepala Madrasah', m.kepala)}${f('nip', 'NIP Kepala Madrasah', m.nip_kepala)}${f('telepon', 'Telepon', m.telepon)}${f('email', 'Email madrasah', m.email)}
+                <label>Logo madrasah</label><div style="display:flex; gap:10px; align-items:center;">${m.logo_url ? `<img src="${esc(m.logo_url)}" alt="Logo madrasah" style="width:56px; height:56px; object-fit:contain; border:1px solid var(--browser-border); border-radius:8px;">` : ''}<input type="file" id="mdr-logo" accept="image/png,image/jpeg,image/webp"></div>
+                <button class="btn-submit" style="margin-top:10px;" id="mdr-simpan" onclick="simpanMadrasah()">💾 Simpan Identitas</button></div>`;
+        }
+        async function simpanMadrasah() {
+            const v = (id) => document.getElementById('mdr-' + id).value.trim();
+            const isi = { nama: v('nama'), alamat: v('alamat') || null, kota: v('kota'), kepala: v('kepala') || null, nip_kepala: v('nip') || null, telepon: v('telepon') || null, email: v('email') || null, diperbarui: new Date().toISOString() };
+            if (!isi.nama || !isi.kota) { showToast('Nama madrasah dan kota wajib diisi.', true); return; }
+            const tb = document.getElementById('mdr-simpan'); tb.disabled = true; tb.textContent = 'Menyimpan…';
+            try {
+                const f = document.getElementById('mdr-logo').files[0];
+                if (f) {
+                    if (f.size > 1024 * 1024) throw new Error('Logo maksimal 1 MB.');
+                    const nama = 'madrasah/logo-' + Date.now() + '.' + (f.type.split('/')[1] || 'png');
+                    const { error } = await sb.storage.from('foto').upload(nama, f, { contentType: f.type, upsert: true });
+                    if (error) throw new Error(error.message);
+                    isi.logo_url = sb.storage.from('foto').getPublicUrl(nama).data.publicUrl;
+                }
+                const { error } = await sb.from('madrasah').update(isi).eq('id', 1);
+                if (error) throw new Error(error.message);
+                window.madrasah = Object.assign(window.madrasah || {}, isi); NAMA_SEKOLAH = isi.nama; KOTA_TTD = isi.kota;
+                showToast('Identitas madrasah disimpan.');
+                renderContent('admin');
+            } catch (e) { showToast('Gagal: ' + e.message, true); tb.disabled = false; tb.textContent = '💾 Simpan Identitas'; }
+        }
+
+        // ---- Profil Saya ----
+        function htmlProfil() {
+            const g = window.guruSaya || {};
+            return `<h2 class="view-title">👤 Profil Saya</h2><div style="max-width:520px; display:grid; gap:6px;">
+                <div style="font-size:0.85rem; color:var(--text-muted);">${esc(g.email || '')} • ${g.peran === 'admin' ? '👑 Admin' : 'Guru'} • ${NAMA_STATUS[g.status] || 'Aktif'}</div>
+                <label>Nama lengkap & gelar *</label><input id="prf-nama" value="${esc(g.nama || '')}">
+                <label>NIP / NUPTK</label><input id="prf-nip" value="${esc(g.nip || '')}">
+                <label>Mata pelajaran *</label>${inputMapel('prf', g.mapel || '')}
+                <label>Nomor WhatsApp</label><input id="prf-wa" value="${esc(g.wa || '')}">
+                <button class="btn-submit" style="margin-top:8px;" onclick="simpanProfil()">💾 Simpan Profil</button>
+                <h3 style="margin-top:20px; font-size:1rem; color:var(--color-dark-blue);">🔑 Ganti Kata Sandi</h3>
+                <input type="password" id="prf-sandi" placeholder="Kata sandi baru (min. 8)" autocomplete="new-password"><input type="password" id="prf-sandi2" placeholder="Ulangi kata sandi" autocomplete="new-password">
+                <button class="btn-outline" onclick="gantiSandi()">Ganti Kata Sandi</button>
+                <button class="btn-outline" style="margin-top:16px; color:#b91c1c; border-color:#b91c1c;" onclick="lockGuru()">🚪 Keluar</button></div>`;
+        }
+        async function simpanProfil() {
+            const v = (id) => document.getElementById(id).value.trim(), isi = { p_nama: v('prf-nama'), p_nip: v('prf-nip') || null, p_wa: v('prf-wa') || null, p_mapel: nilaiMapel('prf') };
+            if (!isi.p_nama || !isi.p_mapel) { showToast('Nama dan mata pelajaran wajib diisi.', true); return; }
+            const { data, error } = await sb.rpc('guru_profil', isi);
+            if (error || (data && data.error)) { showToast('Gagal: ' + (error ? error.message : data.error), true); return; }
+            Object.assign(window.guruSaya, { nama: isi.p_nama, nip: isi.p_nip, wa: isi.p_wa, mapel: isi.p_mapel }); window.guruNama = isi.p_nama;
+            showToast('Profil disimpan.');
+        }
+        async function gantiSandi() {
+            const a = document.getElementById('prf-sandi').value, b = document.getElementById('prf-sandi2').value;
+            if (a.length < 8) { showToast('Kata sandi minimal 8 karakter.', true); return; }
+            if (a !== b) { showToast('Ulangan kata sandi tidak sama.', true); return; }
+            const { error } = await sb.auth.updateUser({ password: a });
+            showToast(error ? 'Gagal: ' + error.message : 'Kata sandi diganti.', !!error);
+            if (!error) { document.getElementById('prf-sandi').value = ''; document.getElementById('prf-sandi2').value = ''; }
+        }
+        muatMadrasah();
         document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closePin(); });
 
         function loadContent(menu) {
             if (GURU_MENUS.includes(menu) && !guruAuth) { openPin(menu); return; }
+            if (ADMIN_MENUS.includes(menu) && !isAdmin()) { showToast('Menu ini khusus admin madrasah.', true); return; }
             renderContent(menu);
         }
 
@@ -984,10 +1248,11 @@
                 contentArea.style.animation = 'none'; contentArea.offsetHeight; 
                 contentArea.style.animation = 'slideIn 0.4s cubic-bezier(0.25, 1, 0.5, 1)';
                 const token = (window.renderToken = (window.renderToken || 0) + 1);
+                if (menu === 'cbtujian' || menu === 'cbtikrar') muatKatex().catch(() => {});
                 const out = appData[menu].getHtml();
                 if (out && typeof out.then === 'function') {
                     contentArea.innerHTML = '<p style="color:var(--text-muted); padding:20px 0;">Memuat data...</p>';
-                    out.then(h => { if (window.renderToken === token) { contentArea.innerHTML = h; if (menu === 'absen' && document.getElementById('abs-ringkas')) hitungAbsen(); if (menu === 'nilai') { renderMath(); if (document.getElementById('pp-ringkas')) segarkanPP(); if (document.querySelector('.ts-token')) jalankanToken(); if (document.getElementById('pantau-isi')) jalankanPantau(); } } });
+                    out.then(h => { if (window.renderToken === token) { contentArea.innerHTML = h; if (menu === 'absen' && document.getElementById('abs-ringkas')) hitungAbsen(); if (menu === 'mpi' && document.getElementById('md-src-url')) pilihSumberMedia(window.mediaSumber || 'url'); if (menu === 'nilai') { renderMath(); pratinjauSoalForm(); if (document.getElementById('pp-ringkas')) segarkanPP(); if (document.querySelector('.ts-token')) jalankanToken(); if (document.getElementById('pantau-isi')) jalankanPantau(); } } });
                 } else {
                     contentArea.innerHTML = out;
                     if (menu === 'cbtujian') renderMath();
@@ -1000,9 +1265,13 @@
         // === PEMBARUAN SISTEM ===
         // Saat merilis versi baru: naikkan APP_VERSI (dan SKEMA_DIBUTUHKAN bila SQL berubah),
         // perbarui CATATAN_VERSI, lalu unggah index.html, supabase_eduverse.sql, dan versi.json ke GitHub.
-        const APP_VERSI = '2026.11.27.1';
-        const SKEMA_DIBUTUHKAN = '2026.11.20.2';
+        const APP_VERSI = '2026.12.17.1';
+        const SKEMA_DIBUTUHKAN = '2026.12.17.1';
         const CATATAN_VERSI = [
+            'Akun guru: guru mendaftar sendiri (aktif dengan kode pendaftaran atau persetujuan admin), lupa kata sandi, Profil Saya. Menu Admin: akun guru, kode pendaftaran, identitas madrasah. PIN bawaan dihapus.',
+            'Rumus CBT (KaTeX): dimuat sejak layar masuk tes, dapat memakai salinan sendiri (folder katex/) dengan cadangan jsDelivr & cdnjs, dan mendukung kimia mhchem (\\ce{…}).',
+            'Media Interaktif: cukup tempel tautan (GitHub Pages, Google Sites, Canva, Wordwall, YouTube, Google Drive, dll.) tanpa unggah file. Media HTML di GitHub Pages tetap terhubung penuh (identitas, nilai, predikat, ⚙️ Atur).',
+            'Rumus matematika: template Word memakai Equation Word asli (tampil normal di Word), dan form Bank Soal menampilkan pratinjau rumus saat mengetik.',
             'Bank Soal: impor soal dari Word (.docx) dengan template — rumus Equation Word diubah otomatis ke LaTeX, gambar soal & stimulus ikut diunggah, ada ringkasan sebelum disimpan.',
             'Media Interaktif: menu Guru di dalam media dipadukan ke EDUVERSE (⚙️ Atur); predikat & KKTP mengikuti penilaian di dalam media dan langsung menjadi nilai formatif TP.',
             'MPI → Media Interaktif: guru mengunggah materi HTML interaktif; nilai penilaiannya dapat diterapkan menjadi nilai formatif per TP.',
@@ -1039,6 +1308,7 @@
             return H;
         }
         function htmlBannerPembaruan() {
+            if (!isAdmin()) return '';
             const H = window.infoPembaruan;
             if (!H || !H.perluTindakan) return '';
             const teks = H.perluMuatUlang ? 'Versi aplikasi baru (' + esc(H.server) + ') sudah tersedia.' : H.perluDb ? (H.masalah ? 'Pemeriksaan sistem menemukan ' + H.masalah + ' masalah pada database.' : 'Database perlu diperbarui ke versi ' + SKEMA_DIBUTUHKAN + '.') : 'Database lebih baru daripada aplikasi ini; unggah index.html terbaru.';
@@ -1188,11 +1458,10 @@
         async function simpanNama() {
             const nama = document.getElementById('kl-nama').value.trim();
             if (!nama) { showToast('Nama tidak boleh kosong.', true); return; }
-            const { data: { user } } = await sb.auth.getUser();
-            const { data, error } = await sb.from('guru').update({ nama }).eq('user_id', user.id).select();
-            if (error) { showToast('Gagal: ' + error.message, true); return; }
-            if (!data.length) { showToast('Belum diizinkan. Jalankan supabase_eduverse.sql di SQL Editor Supabase.', true); return; }
-            window.guruNama = nama;
+            const g = window.guruSaya || {};
+            const { data, error } = await sb.rpc('guru_profil', { p_nama: nama, p_nip: g.nip || null, p_wa: g.wa || null, p_mapel: g.mapel || null });
+            if (error || (data && data.error)) { showToast('Gagal: ' + (error ? error.message + ' (jalankan supabase_eduverse.sql)' : data.error), true); return; }
+            window.guruNama = nama; if (window.guruSaya) window.guruSaya.nama = nama;
             showToast('Nama guru disimpan.');
             renderContent('kelola');
         }
@@ -1450,7 +1719,7 @@
         }
 
         // === MATERI, TP, NILAI, LAPORAN ===
-        const NAMA_SEKOLAH = 'MAN 1 Boalemo';
+        let NAMA_SEKOLAH = 'MAN 1 Boalemo';   // diganti dari Menu Admin → Identitas Madrasah
         const semesterSaatIni = () => (new Date().getMonth() >= 6 ? 'Ganjil' : 'Genap');
         const semesterOpsi = (v) => ['Ganjil', 'Genap'].map(x => `<option value="${x}" ${x === v ? 'selected' : ''}>Semester ${x}</option>`).join('');
         function mpiSemester(v) { window.mpiState.semester = v; renderContent('mpi'); }
@@ -1659,7 +1928,7 @@
         const kktpPengaturan = (peng) => { try { const k = JSON.parse((peng || {}).mpi_jadwal || 'null'); return k && typeof k.kktp === 'number' ? k.kktp : null; } catch (e) { return null; } };
 
         // ---- Jembatan yang disisipkan ke dalam media ----
-        function siapkanSrcdoc(html, cfg) {
+        function siapkanSrcdoc(html, cfg, base) {
             const jsonAman = (o) => JSON.stringify(o).replace(/</g, '\\u003c');
             const jembatan = `<script>(function(){var C=${jsonAman(cfg)};
 function buat(awal,kirim){var d=Object.assign({},awal||{});return{getItem:function(k){k=String(k);return Object.prototype.hasOwnProperty.call(d,k)?d[k]:null},setItem:function(k,v){d[String(k)]=String(v);kirim&&kirim(d)},removeItem:function(k){delete d[String(k)];kirim&&kirim(d)},clear:function(){for(var k in d)delete d[k];kirim&&kirim(d)},key:function(i){return Object.keys(d)[i]||null},get length(){return Object.keys(d).length}}}
@@ -1685,25 +1954,103 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 if(typeof kirimHasil==='function'&&typeof buildHasil==='function'){var asli=kirimHasil;kirimHasil=function(menu,pt){try{if(!window.__noSend&&E.mode!=='atur'){var o=buildHasil(menu,pt),k=null,p=null;try{k=kktpBatas().k}catch(e){}try{p=predikat(o.skor)}catch(e){}
 E.kirimNilai({bagian:menu,skor:o.skor,benar:o.benar,salah:o.salah,rincian:o.jawaban,penilaian:menu==='Berlatih',predikat:p,kktp:k})}}catch(e){}return asli.apply(this,arguments)}}})();<\/script>`;
             let h = String(html);
-            h = /<head[^>]*>/i.test(h) ? h.replace(/<head[^>]*>/i, m => m + jembatan) : jembatan + h;
+            const tagBase = base && !/<base[\s>]/i.test(h) ? '<base href="' + String(base).replace(/"/g, '&quot;') + '">' : '';
+            h = /<head[^>]*>/i.test(h) ? h.replace(/<head[^>]*>/i, m => m + tagBase + jembatan) : tagBase + jembatan + h;
             h = /<\/body>/i.test(h) ? h.replace(/<\/body>(?![\s\S]*<\/body>)/i, adaptor + '</body>') : h + adaptor;
             return h;
+        }
+
+        // ---- Media dari tautan ----
+        // Tautan diubah ke bentuk yang dapat disematkan. "baca": alamat yang dicoba dibaca isinya; bila berhasil (mis. GitHub Pages),
+        // media terhubung penuh seperti file unggahan. Bila tidak, halaman ditampilkan sebagai sematan (embed).
+        function ubahTautan(url) {
+            let u; try { u = new URL(String(url).trim()); } catch (e) { return null; }
+            if (u.protocol !== 'https:') return null;
+            const h = u.hostname.replace(/^www\.|^m\./, ''), seg = u.pathname.split('/').filter(Boolean);
+            let id;
+            if (h === 'youtu.be' && seg[0]) return { embed: 'https://www.youtube.com/embed/' + seg[0], baca: null, jenis: 'YouTube' };
+            if (h === 'youtube.com' && (id = u.searchParams.get('v') || (/^(shorts|embed|live)$/.test(seg[0]) && seg[1]))) return { embed: 'https://www.youtube.com/embed/' + id, baca: null, jenis: 'YouTube' };
+            if (h === 'drive.google.com' && seg[0] === 'file' && seg[2]) return { embed: 'https://drive.google.com/file/d/' + seg[2] + '/preview', baca: null, jenis: 'Google Drive' };
+            if (h === 'docs.google.com' && seg[0] === 'forms') return { embed: u.origin + u.pathname.replace(/\/(edit|viewform)?$/, '') + '/viewform?embedded=true', baca: null, jenis: 'Google Form' };
+            if (h === 'docs.google.com' && /^(document|presentation|spreadsheets)$/.test(seg[0]) && seg[1] === 'd' && seg[2]) return { embed: 'https://docs.google.com/' + seg[0] + '/d/' + seg[2] + '/preview', baca: null, jenis: ({ document: 'Google Docs', presentation: 'Google Slides', spreadsheets: 'Google Sheets' })[seg[0]] };
+            if (h === 'canva.com' && seg[0] === 'design') { const e = new URL(u.href); e.search = '?embed'; return { embed: e.href, baca: null, jenis: 'Canva' }; }
+            if (h === 'github.com' && seg[2] === 'blob' && seg.length > 4) return { embed: null, baca: 'https://raw.githubusercontent.com/' + seg[0] + '/' + seg[1] + '/' + seg.slice(3).join('/'), jenis: 'GitHub' };
+            if (/(^|\.)(wordwall\.net|quizizz\.com|liveworksheets\.com|phet\.colorado\.edu|geogebra\.org|desmos\.com|padlet\.com|kahoot\.it|genial\.ly|view\.genial\.ly|sites\.google\.com)$/.test(h)) return { embed: u.href, baca: null, jenis: h };
+            return { embed: u.href, baca: u.href, jenis: h };
+        }
+        const domainTautan = (url) => { try { return new URL(url).hostname.replace(/^www\./, ''); } catch (e) { return ''; } };
+        // Mencoba membaca isi halaman tautan (berhasil bila server mengizinkan, mis. GitHub Pages).
+        async function bacaTautan(t) {
+            if (!t || !t.baca) return null;
+            const ac = new AbortController(), w = setTimeout(() => ac.abort(), 10000);
+            try {
+                const r = await fetch(t.baca, { cache: 'no-store', signal: ac.signal });
+                if (!r.ok) return null;
+                const teks = await r.text();
+                if (!/<html|<body|<script|<div/i.test(teks)) return null;
+                return { html: teks, base: r.url || t.baca };
+            } catch (e) { return null; } finally { clearTimeout(w); }
+        }
+        function pilihSumberMedia(sumber) {
+            window.mediaSumber = sumber;
+            document.getElementById('md-src-url').style.display = sumber === 'url' ? '' : 'none';
+            document.getElementById('md-src-file').style.display = sumber === 'file' ? '' : 'none';
+            document.querySelectorAll('[data-sumber]').forEach(b => { const on = b.dataset.sumber === sumber; b.style.background = on ? 'var(--color-blue)' : ''; b.style.color = on ? '#fff' : ''; b.style.borderColor = on ? 'var(--color-blue)' : ''; });
+            document.getElementById('md-info').innerHTML = '';
+        }
+        async function cekTautanMedia() {
+            const el = document.getElementById('md-url'), info = document.getElementById('md-info'), url = el.value.trim();
+            window.mediaCekTautan = null;
+            if (!url) { info.innerHTML = ''; return; }
+            const t = ubahTautan(url);
+            if (!t) { info.innerHTML = '<span style="color:#b91c1c;">Tautan harus diawali <b>https://</b> dan dapat dibuka di browser.</span>'; return; }
+            info.innerHTML = '⏳ Memeriksa tautan…';
+            const b = await bacaTautan(t);
+            if (document.getElementById('md-url').value.trim() !== url) return;
+            window.mediaCekTautan = { url, penuh: !!b };
+            if (b) {
+                const d = deteksiMedia(b.html), jd = document.getElementById('md-judul');
+                if (jd && !jd.value.trim() && d.judul) jd.value = d.judul;
+                if (d.template || d.api) document.getElementById('md-nilai').checked = true;
+                info.innerHTML = `<b style="color:#16a34a;">✔ Terhubung penuh</b> (${esc(t.jenis)}): isi halaman terbaca EDUVERSE. ${d.template ? 'Template MPI terdeteksi: nama &amp; kelas diisi otomatis, nilai Berlatih beserta predikatnya terkirim, menu Guru media dibuka lewat ⚙️ Atur.' : d.api ? 'Memakai EDUVERSE.kirimNilai: nilai terkirim otomatis.' : 'Tidak ditemukan pengiriman nilai — cocok untuk media belajar tanpa penilaian.'}`;
+            } else if (t.embed) {
+                info.innerHTML = `<b style="color:#2563eb;">🔗 Ditampilkan sebagai sematan</b> (${esc(t.jenis)}). Siswa membuka halaman ini di dalam EDUVERSE; bila situs menolak disematkan, tersedia tombol ↗ Tab baru. <span style="color:#b45309;">Nilai otomatis hanya untuk halaman yang mendukung EDUVERSE</span> (lihat panduan di bawah); media lain cocok untuk belajar mandiri.`;
+            } else {
+                info.innerHTML = '<span style="color:#b91c1c;">Isi tautan GitHub ini tidak dapat dibaca. Aktifkan GitHub Pages pada repositori lalu pakai tautan <b>https://nama.github.io/…</b>.</span>';
+                window.mediaCekTautan = null;
+            }
         }
 
         // ---- Pemutar ----  mode: 'siswa' | 'pratinjau' (guru melihat sebagai siswa) | 'atur' (pengaturan guru di dalam media)
         async function putarMedia(m, siswa, mode) {
             mode = mode === true ? 'pratinjau' : (mode || 'siswa');
-            let html;
-            try {
-                const r = await fetch(urlMedia(m.file_path) + '?t=' + Date.now(), { cache: 'no-store' });
-                if (!r.ok) throw new Error('HTTP ' + r.status);
-                html = await r.text();
-            } catch (e) { showToast('Media gagal dimuat (' + e.message + '). Periksa koneksi lalu coba lagi.', true); return; }
-            const det = deteksiMedia(html);
-            if (mode === 'atur' && !det.menuGuru) { showToast('Media ini tidak memiliki menu pengaturan guru.', true); return; }
-            const kunciSimpan = 'eduverse_media_' + (mode === 'siswa' ? '' : 'guru_') + m.id;
-            window.mediaPlayer = { m, siswa, mode, pratinjau: mode !== 'siswa', kunciSimpan, kunciPeng: det.kunci, peng: Object.assign({}, m.pengaturan || {}) };
-            window.mediaSrcdoc = siapkanSrcdoc(html, { mode, siswa: siswa ? { nama: siswa.nama, kelas: siswa.kelas, nis: siswa.nis } : null, simpan: bacaJson(kunciSimpan, {}), pengaturan: m.pengaturan || {} });
+            let html, base = null, embed = null;
+            if (m.url) {
+                const t = ubahTautan(m.url);
+                if (!t) { showToast('Tautan media tidak valid. Minta guru memperbaikinya.', true); return; }
+                showToast('Membuka media…');
+                const b = await bacaTautan(t);
+                if (b) { html = b.html; base = b.base; }
+                else if (t.embed) embed = t.embed;
+                else { showToast('Media gagal dimuat. Periksa koneksi lalu coba lagi.', true); return; }
+            } else {
+                try {
+                    const r = await fetch(urlMedia(m.file_path) + '?t=' + Date.now(), { cache: 'no-store' });
+                    if (!r.ok) throw new Error('HTTP ' + r.status);
+                    html = await r.text();
+                } catch (e) { showToast('Media gagal dimuat (' + e.message + '). Periksa koneksi lalu coba lagi.', true); return; }
+            }
+            if (embed) {
+                if (mode === 'atur') { showToast('Isi halaman ini tidak dapat dibaca EDUVERSE, jadi pengaturannya dilakukan langsung di situs aslinya. Gunakan ↗ Tab baru dari Pratinjau.', true); return; }
+                window.mediaPlayer = { m, siswa, mode, pratinjau: mode !== 'siswa', embed, kunciPeng: [], peng: {} };
+                window.mediaSrcdoc = null;
+            } else {
+                const det = deteksiMedia(html);
+                if (mode === 'atur' && !det.menuGuru) { showToast('Media ini tidak memiliki menu pengaturan guru.', true); return; }
+                const kunciSimpan = 'eduverse_media_' + (mode === 'siswa' ? '' : 'guru_') + m.id;
+                window.mediaPlayer = { m, siswa, mode, pratinjau: mode !== 'siswa', kunciSimpan, kunciPeng: det.kunci, peng: Object.assign({}, m.pengaturan || {}) };
+                window.mediaSrcdoc = siapkanSrcdoc(html, { mode, siswa: siswa ? { nama: siswa.nama, kelas: siswa.kelas, nis: siswa.nis } : null, simpan: bacaJson(kunciSimpan, {}), pengaturan: m.pengaturan || {} }, base);
+            }
             document.querySelector('.portal-wrapper').classList.add('fokus', 'lebar');
             document.body.classList.add('fokus-game');
             renderContent('mediaputar');
@@ -1712,10 +2059,22 @@ E.kirimNilai({bagian:menu,skor:o.skor,benar:o.benar,salah:o.salah,rincian:o.jawa
             const p = window.mediaPlayer;
             if (!p) return '<p>Media tidak ditemukan.</p>';
             const st = p.mode === 'atur' ? '⚙️ Pengaturan guru — perubahan langsung berlaku untuk siswa' : p.mode === 'pratinjau' ? '👁️ Pratinjau guru — nilai tidak dikirim' : p.siswa ? (p.m.penilaian ? '📝 ' + esc(p.siswa.nama) + ' • nilai dikirim otomatis ke guru' : esc(p.siswa.nama)) : '';
-            return `<div class="game-bar" style="margin-bottom:8px;"><b style="flex:1; font-size:0.95rem;">${p.mode === 'atur' ? '⚙️' : '🎲'} ${esc(p.m.judul)}</b><span id="media-status" style="font-size:0.78rem; color:var(--text-muted);">${st}</span><button class="btn-outline" style="padding:4px 12px;" onclick="tutupMedia()">✕ Tutup</button></div>
-                <iframe id="media-frame" title="${esc(p.m.judul)}" sandbox="allow-scripts allow-forms allow-modals allow-popups allow-downloads" allow="fullscreen; autoplay" style="width:100%; height:calc(100vh - 170px); min-height:480px; border:1px solid var(--browser-border); border-radius:10px; background:#fff;"></iframe>`;
+            return `<div class="game-bar" style="margin-bottom:8px;"><b style="flex:1; font-size:0.95rem;">${p.mode === 'atur' ? '⚙️' : '🎲'} ${esc(p.m.judul)}</b><span id="media-status" style="font-size:0.78rem; color:var(--text-muted);">${st}</span>${p.m.url ? `<a class="btn-outline" style="padding:4px 12px; text-decoration:none;" href="${esc(p.m.url)}" target="_blank" rel="noopener" title="Bila halaman tidak tampil, buka di tab baru">↗ Tab baru</a>` : ''}<button class="btn-outline" style="padding:4px 12px;" onclick="tutupMedia()">✕ Tutup</button></div>
+                <iframe id="media-frame" title="${esc(p.m.judul)}" sandbox="${p.embed ? 'allow-scripts allow-same-origin allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox allow-presentation allow-downloads' : 'allow-scripts allow-forms allow-modals allow-popups allow-downloads'}" allow="fullscreen; autoplay; encrypted-media; clipboard-write" style="width:100%; height:calc(100vh - 170px); min-height:480px; border:1px solid var(--browser-border); border-radius:10px; background:#fff;"></iframe>`;
         }
-        function pasangIframeMedia() { const f = document.getElementById('media-frame'); if (f && window.mediaSrcdoc) f.srcdoc = window.mediaSrcdoc; }
+        function pasangIframeMedia() {
+            const f = document.getElementById('media-frame'), p = window.mediaPlayer;
+            if (!f || !p) return;
+            f.onload = () => sapaMediaTautan();
+            if (p.embed) f.src = p.embed;
+            else if (window.mediaSrcdoc) f.srcdoc = window.mediaSrcdoc;
+        }
+        // Halaman yang mendukung EDUVERSE menerima identitas siswa lewat postMessage {eduverse:'halo'} (tautan maupun file).
+        function sapaMediaTautan() {
+            const f = document.getElementById('media-frame'), p = window.mediaPlayer;
+            if (!f || !p || !f.contentWindow) return;
+            f.contentWindow.postMessage({ eduverse: 'halo', versi: 2, mode: p.mode, penilaian: !!p.m.penilaian, siswa: p.siswa ? { nama: p.siswa.nama, kelas: p.siswa.kelas } : null }, '*');
+        }
         async function tutupMedia() {
             const p = window.mediaPlayer;
             if (p && p.mode === 'atur') await simpanPengaturanMedia(true);
@@ -1744,6 +2103,8 @@ E.kirimNilai({bagian:menu,skor:o.skor,benar:o.benar,salah:o.salah,rincian:o.jawa
             const p = window.mediaPlayer, f = document.getElementById('media-frame');
             if (!p || !f || e.source !== f.contentWindow) return;
             const d = e.data || {};
+            if (d.eduverse === 'siap') { sapaMediaTautan(); return; }
+            if (d.eduverse === 'simpan' && p.embed) return;
             if (d.eduverse === 'simpan' && d.data && typeof d.data === 'object') {
                 p.data = d.data;
                 if (!tulisJson(p.kunciSimpan, d.data)) statusMedia('⚠ Memori perangkat penuh; progres mungkin tidak tersimpan', '#b45309');
@@ -1801,7 +2162,7 @@ E.kirimNilai({bagian:menu,skor:o.skor,benar:o.benar,salah:o.salah,rincian:o.jawa
                 <b style="margin:4px 0;">${esc(x.judul)}</b>
                 ${x.tp_label ? `<div style="font-size:0.78rem;" title="${esc(x.tp || '')}">🎯 ${x.tp_label}: ${esc(potong(x.tp || '', 70))}</div>` : ''}
                 ${x.deskripsi ? `<div style="font-size:0.78rem; color:var(--text-muted); margin-top:4px;">${esc(potong(x.deskripsi, 120))}</div>` : ''}
-                <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:8px; font-size:0.72rem;">${x.penilaian ? '<span class="abs-chip Hadir">📝 Ada penilaian</span>' : '<span class="abs-chip">📖 Belajar mandiri</span>'}${x.perlu_kode ? '<span class="abs-chip Terlambat">🔑 Perlu kode</span>' : ''}</div>
+                <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:8px; font-size:0.72rem;">${x.penilaian ? '<span class="abs-chip Hadir">📝 Ada penilaian</span>' : '<span class="abs-chip">📖 Belajar mandiri</span>'}${x.url ? '<span class="abs-chip" title="' + esc(x.url) + '">🔗 ' + esc(domainTautan(x.url)) + '</span>' : ''}${x.perlu_kode ? '<span class="abs-chip Terlambat">🔑 Perlu kode</span>' : ''}</div>
                 <div style="margin-top:auto;">${tombol}</div></div>`;
         }
         function bukaMedia(id) {
@@ -1854,10 +2215,16 @@ E.kirimNilai({bagian:menu,skor:o.skor,benar:o.benar,salah:o.salah,rincian:o.jawa
             window.opsiMateriMedia = opsiMateri;
             const jml = {}, siswaPer = {}; hs.data.forEach(r => { jml[r.media_id] = (jml[r.media_id] || 0) + 1; (siswaPer[r.media_id] = siswaPer[r.media_id] || new Set()).add(r.siswa_id); });
             const kotak = 'padding:14px; border:1px solid var(--browser-border); border-radius:10px; margin-bottom:14px; background:var(--card-bg);';
-            const form = `<details ${e || !md.data.length ? 'open' : ''} style="${kotak}${e ? ' border-color:var(--color-blue); border-width:2px;' : ''}"><summary style="cursor:pointer; font-weight:700;">${e ? '✏️ Edit Media: ' + esc(e.judul) : '⬆️ Unggah Media Baru'}</summary>
+            window.mediaSumber = e && !e.url ? 'file' : 'url'; window.mediaFile = null; window.mediaCekTautan = null;
+            setTimeout(() => { if (document.getElementById('md-src-url')) pilihSumberMedia(window.mediaSumber); }, 0);
+            const form = `<details ${e || !md.data.length ? 'open' : ''} style="${kotak}${e ? ' border-color:var(--color-blue); border-width:2px;' : ''}"><summary style="cursor:pointer; font-weight:700;">${e ? '✏️ Edit Media: ' + esc(e.judul) : '➕ Tambah Media Baru'}</summary>
                 <div style="margin-top:10px;">
-                <label>File media (.html)${e ? ' — kosongkan bila tidak mengganti file' : ''}</label><input type="file" id="md-file" accept=".html,.htm,text/html" onchange="bacaFileMedia(this)">
-                <div id="md-info" style="font-size:0.8rem; margin:4px 0 8px; color:var(--text-muted);">${e ? 'File saat ini: ' + esc(e.file_path) + (e.ukuran ? ' (' + Math.round(e.ukuran / 1024) + ' KB)' : '') : 'Maks. 10 MB. Gambar di dalam file (base64) ikut terunggah.'}</div>
+                <label>Sumber media</label>
+                <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:6px;"><button type="button" class="btn-outline" data-sumber="url" onclick="pilihSumberMedia('url')">🔗 Tautan / link</button><button type="button" class="btn-outline" data-sumber="file" onclick="pilihSumberMedia('file')">📄 Unggah file .html</button></div>
+                <div id="md-src-url"><div style="display:flex; gap:6px;"><input type="url" id="md-url" inputmode="url" value="${esc(e && e.url ? e.url : '')}" placeholder="https://… (GitHub Pages, Google Sites, Canva, Wordwall, YouTube, Google Drive, PhET, GeoGebra)" onchange="cekTautanMedia()" style="flex:1;"><button type="button" class="btn-outline" onclick="cekTautanMedia()">🔍 Cek</button></div>
+                    <div style="font-size:0.75rem; color:var(--text-muted); margin-top:4px;">Pastikan tautan dapat dibuka tanpa login (mis. Google Drive: Bagikan → Siapa saja yang memiliki link). Media HTML seperti Materi 1 paling baik diletakkan di <b>GitHub Pages</b> agar terhubung penuh.</div></div>
+                <div id="md-src-file"><input type="file" id="md-file" accept=".html,.htm,text/html" onchange="bacaFileMedia(this)">${e && e.file_path ? '<div style="font-size:0.75rem; color:var(--text-muted);">File saat ini: ' + esc(e.file_path) + (e.ukuran ? ' (' + Math.round(e.ukuran / 1024) + ' KB)' : '') + ' — kosongkan bila tidak mengganti file</div>' : ''}</div>
+                <div id="md-info" style="font-size:0.8rem; margin:4px 0 8px; color:var(--text-muted);"></div>
                 <label>Judul</label><input id="md-judul" value="${esc(e ? e.judul : '')}" placeholder="Diambil dari judul file bila dikosongkan">
                 <label>Deskripsi singkat (opsional)</label><textarea id="md-desk" rows="2">${esc(e ? e.deskripsi || '' : '')}</textarea>
                 <div style="display:grid; grid-template-columns:110px 1fr; gap:8px;"><div><label>Kelas</label><select id="md-tingkat" onchange="document.getElementById('md-materi').innerHTML = window.opsiMateriMedia(this.value, ''); document.getElementById('md-tp').innerHTML = window.opsiTpMedia('', '')">${['X', 'XI', 'XII'].map(t => `<option ${t === tkE ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
@@ -1869,16 +2236,23 @@ E.kirimNilai({bagian:menu,skor:o.skor,benar:o.benar,salah:o.salah,rincian:o.jawa
                     <label style="display:flex; align-items:center; gap:6px; margin:0; font-weight:400;">Kode akses <input id="md-kode" value="${esc(e ? e.kode_akses || '' : '')}" placeholder="opsional" style="width:110px; text-transform:uppercase;"></label>
                     <label style="display:flex; align-items:center; gap:6px; margin:0; font-weight:400;"><input type="checkbox" id="md-aktif" ${!e || e.aktif ? 'checked' : ''} style="width:auto;"> Tampilkan ke siswa</label></div>
                 <p style="font-size:0.78rem; color:var(--text-muted); margin-top:8px;">🎯 Predikat (Istimewa/Baik/Perlu Bimbingan) dan KKTP mengikuti penilaian <b>di dalam media</b>. Menu Guru bawaan media dipadukan ke EDUVERSE: atur jadwal, kesempatan, dan KKTP lewat tombol <b>⚙️ Atur</b> pada kartu media.</p>
-                <div style="display:flex; gap:8px; margin-top:12px;">${e ? '<button class="btn-outline" onclick="window.mpiState.mediaEdit=null; renderContent(\'mpi\')">Batal</button>' : ''}<button class="btn-submit" style="flex:1;" id="md-simpan" onclick="simpanMedia()">${e ? '💾 Simpan Perubahan' : '⬆️ Unggah &amp; Simpan'}</button></div>
+                <div style="display:flex; gap:8px; margin-top:12px;">${e ? '<button class="btn-outline" onclick="window.mpiState.mediaEdit=null; renderContent(\'mpi\')">Batal</button>' : ''}<button class="btn-submit" style="flex:1;" id="md-simpan" onclick="simpanMedia()">${e ? '💾 Simpan Perubahan' : '➕ Simpan Media'}</button></div>
                 <details style="margin-top:12px; font-size:0.8rem;"><summary style="cursor:pointer;">ℹ️ Agar nilai dari media lain ikut masuk EDUVERSE</summary>
                     <p style="margin-top:6px;">Media berformat template MPI (memiliki menu Bermain/Berlatih seperti Materi 1) terhubung otomatis: nilai <b>Berlatih</b> menjadi nilai penilaian. Untuk media lain, tambahkan satu baris saat siswa selesai mengerjakan:</p>
                     <pre style="background:var(--browser-bg); padding:8px; border-radius:6px; overflow-x:auto; font-size:0.75rem;">if (window.EDUVERSE) EDUVERSE.kirimNilai({ skor: 85, bagian: 'Kuis', benar: 17, salah: 3 });</pre>
-                    <p>Nama dan kelas siswa tersedia di <code>EDUVERSE.siswa</code>. Media tetap berjalan normal bila dibuka di luar EDUVERSE.</p></details>
+                    <p>Nama dan kelas siswa tersedia di <code>EDUVERSE.siswa</code>. Media tetap berjalan normal bila dibuka di luar EDUVERSE. Cara ini berlaku untuk file unggahan dan tautan yang <b>terhubung penuh</b> (mis. GitHub Pages).</p>
+                    <p style="margin-top:6px;">Untuk halaman tautan yang tampil sebagai <b>sematan</b> (situs Anda sendiri, Google Sites dengan embed kode, dll.), kirim nilai lewat <code>postMessage</code>:</p>
+                    <pre style="background:var(--browser-bg); padding:8px; border-radius:6px; overflow-x:auto; font-size:0.75rem;">// identitas siswa dari EDUVERSE
+window.addEventListener('message', e =&gt; { if (e.data &amp;&amp; e.data.eduverse === 'halo') console.log(e.data.siswa); });
+parent.postMessage({ eduverse: 'siap' }, '*');
+// saat selesai mengerjakan
+parent.postMessage({ eduverse: 'nilai', data: { skor: 85, predikat: 'Baik', bagian: 'Kuis' } }, '*');</pre>
+                    <p>Situs pihak lain (Wordwall, Quizizz, Canva, YouTube, PhET) tidak mengirim nilai ke EDUVERSE; gunakan untuk belajar mandiri, atau isi nilai formatifnya manual di Daftar Nilai.</p></details>
                 </div></details>`;
             const P2 = (id) => { const m = mt.data.find(x => x.id === id); return m ? m : null; };
             const tpLabel = (id) => id && P.label[id] ? P.label[id] : null;
             const daftar = md.data.map(x => {
-                const m = P2(x.materi_id), info = { tingkat: m ? m.tingkat : null, materi: m ? m.nama : null, judul: x.judul, deskripsi: x.deskripsi, penilaian: x.penilaian, perlu_kode: !!x.kode_akses, tp_label: tpLabel(x.tp_id), tp: (tq.data.find(t => t.id === x.tp_id) || {}).deskripsi };
+                const m = P2(x.materi_id), info = { tingkat: m ? m.tingkat : null, materi: m ? m.nama : null, judul: x.judul, deskripsi: x.deskripsi, penilaian: x.penilaian, perlu_kode: !!x.kode_akses, url: x.url, tp_label: tpLabel(x.tp_id), tp: (tq.data.find(t => t.id === x.tp_id) || {}).deskripsi };
                 const tombol = `<div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:10px;"><button class="btn-outline" style="padding:4px 10px;" onclick="pratinjauMedia('${x.id}')">▶ Pratinjau</button><button class="btn-outline" style="padding:4px 10px;" title="Menu Guru di dalam media: jadwal, kesempatan, KKTP" onclick="aturMedia('${x.id}')">⚙️ Atur</button>${x.penilaian ? `<button class="btn-outline" style="padding:4px 10px;" onclick="window.mpiState.hasilMedia='${x.id}'; renderContent('mpi')">📊 Hasil (${siswaPer[x.id] ? siswaPer[x.id].size : 0} siswa)</button>` : ''}<button class="btn-outline" style="padding:4px 10px;" onclick="window.mpiState.mediaEdit='${x.id}'; renderContent('mpi')">✏️</button><button class="btn-outline" style="padding:4px 10px;" title="${x.aktif ? 'Sembunyikan dari siswa' : 'Tampilkan ke siswa'}" onclick="aktifkanMedia('${x.id}', ${!x.aktif})">${x.aktif ? '⏸' : '▶'}</button><button class="btn-outline" style="padding:4px 10px; color:#b91c1c; border-color:#b91c1c;" onclick="hapusMedia('${x.id}')">🗑️</button></div>
                     <div style="font-size:0.72rem; color:var(--text-muted); margin-top:6px;">${x.aktif ? '' : '⏸ Disembunyikan dari siswa • '}${x.penilaian ? (kktpPengaturan(x.pengaturan) ? 'KKTP media ' + kktpPengaturan(x.pengaturan) : 'KKTP mengikuti media') + (x.kode_akses ? ' • kode ' + esc(x.kode_akses) : '') + ' • ' + (jml[x.id] || 0) + ' kiriman' : 'tanpa penilaian'}</div>`;
                 return `<div style="${x.aktif ? '' : 'opacity:0.6;'}">${kartuMedia(info, tombol)}</div>`;
@@ -1903,15 +2277,19 @@ E.kirimNilai({bagian:menu,skor:o.skor,benar:o.benar,salah:o.salah,rincian:o.jawa
             rd.readAsText(f, 'utf-8');
         }
         async function simpanMedia() {
-            const st = window.mpiState, R = window.mediaRef, e = st.mediaEdit ? R.media.find(x => x.id === st.mediaEdit) : null, f = window.mediaFile;
-            const v = (id) => document.getElementById(id).value.trim();
-            if (!e && !f) { showToast('Pilih file .html terlebih dahulu.', true); return; }
+            const st = window.mpiState, R = window.mediaRef, e = st.mediaEdit ? R.media.find(x => x.id === st.mediaEdit) : null, sumber = window.mediaSumber || 'url', f = sumber === 'file' ? window.mediaFile : null;
+            const v = (id) => document.getElementById(id).value.trim(), url = sumber === 'url' ? v('md-url') : '';
+            if (sumber === 'url' && !url) { showToast('Tempelkan tautan media terlebih dahulu.', true); return; }
+            if (sumber === 'url' && !ubahTautan(url)) { showToast('Tautan harus diawali https:// dan dapat dibuka di browser.', true); return; }
+            if (sumber === 'file' && !f && !(e && e.file_path)) { showToast('Pilih file .html terlebih dahulu.', true); return; }
             const penilaian = document.getElementById('md-nilai').checked;
-            const isi = { judul: v('md-judul') || (f ? deteksiMedia(f.teks).judul || f.nama.replace(/\.html?$/i, '') : e.judul), deskripsi: v('md-desk') || null, materi_id: v('md-materi') || null, tp_id: v('md-tp') || null, penilaian, formatif_otomatis: document.getElementById('md-otomatis').checked, kode_akses: v('md-kode').toUpperCase() || null, aktif: document.getElementById('md-aktif').checked, diperbarui: new Date().toISOString() };
+            const isi = { judul: v('md-judul') || (f ? deteksiMedia(f.teks).judul || f.nama.replace(/\.html?$/i, '') : e && (sumber === 'file' || e.url === url) ? e.judul : domainTautan(url)), deskripsi: v('md-desk') || null, materi_id: v('md-materi') || null, tp_id: v('md-tp') || null, penilaian, formatif_otomatis: document.getElementById('md-otomatis').checked, kode_akses: v('md-kode').toUpperCase() || null, aktif: document.getElementById('md-aktif').checked, diperbarui: new Date().toISOString() };
             if (penilaian && !isi.tp_id) { showToast('Media berpenilaian harus diarahkan ke satu TP. Pilih materi dan TP tujuan.', true); return; }
             const tb = document.getElementById('md-simpan'); tb.disabled = true; tb.textContent = 'Menyimpan…';
             try {
                 let pathLama = null;
+                if (sumber === 'url') { isi.url = url; isi.file_path = null; isi.ukuran = null; if (e && e.file_path) pathLama = e.file_path; }
+                else isi.url = null;
                 if (f) {
                     const nama = ((window.crypto && crypto.randomUUID) ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2)) + '.html';
                     const { error } = await sb.storage.from(BUCKET_MEDIA).upload(nama, new Blob([f.teks], { type: 'text/html' }), { contentType: 'text/html', cacheControl: '60', upsert: false });
@@ -1922,10 +2300,10 @@ E.kirimNilai({bagian:menu,skor:o.skor,benar:o.benar,salah:o.salah,rincian:o.jawa
                 const r = e ? await sb.from('media').update(isi).eq('id', e.id) : await sb.from('media').insert(isi);
                 if (r.error) throw new Error(r.error.message);
                 if (pathLama) await sb.storage.from(BUCKET_MEDIA).remove([pathLama]);
-                showToast(e ? 'Media diperbarui.' : 'Media diunggah. Siswa dapat membukanya di MPI → Media Interaktif.');
+                showToast(e ? 'Media diperbarui.' : 'Media ditambahkan. Siswa dapat membukanya di MPI → Media Interaktif.');
                 window.mediaFile = null; st.mediaEdit = null;
                 renderContent('mpi');
-            } catch (err) { showToast('Gagal: ' + err.message, true); tb.disabled = false; tb.textContent = e ? '💾 Simpan Perubahan' : '⬆️ Unggah & Simpan'; }
+            } catch (err) { showToast('Gagal: ' + err.message, true); tb.disabled = false; tb.textContent = e ? '💾 Simpan Perubahan' : '➕ Simpan Media'; }
         }
         async function aktifkanMedia(id, aktif) {
             const { error } = await sb.from('media').update({ aktif }).eq('id', id);
@@ -1937,7 +2315,7 @@ E.kirimNilai({bagian:menu,skor:o.skor,benar:o.benar,salah:o.salah,rincian:o.jawa
             if (!m || !confirm('Hapus media "' + m.judul + '"?\n\nSemua kiriman nilai siswa dari media ini ikut terhapus. Nilai formatif yang SUDAH diterapkan ke Daftar Nilai tetap ada.')) return;
             const { error } = await sb.from('media').delete().eq('id', id);
             if (error) { showToast('Gagal: ' + error.message, true); return; }
-            await sb.storage.from(BUCKET_MEDIA).remove([m.file_path]);
+            if (m.file_path) await sb.storage.from(BUCKET_MEDIA).remove([m.file_path]);
             showToast('Media dihapus.');
             renderContent('mpi');
         }
@@ -2570,16 +2948,48 @@ E.kirimNilai({bagian:menu,skor:o.skor,benar:o.benar,salah:o.salah,rincian:o.jawa
 
         // === CBT: SISWA ===
         const fmtWaktu = (d) => String(Math.floor(d / 60)).padStart(2, '0') + ':' + String(d % 60).padStart(2, '0');
+        // KaTeX: dicoba dari salinan sendiri (folder katex/ di samping index.html), lalu jsDelivr, lalu cdnjs.
+        // Ekstensi kimia mhchem (\ce{…}, \pu{…}) ikut dimuat. Saat ujian, KaTeX dimuat sejak layar masuk tes.
+        const SUMBER_KATEX = [() => new URL('katex/', location.href).href, () => 'https://cdn.jsdelivr.net/npm/katex@0.16.47/dist/', () => 'https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/'];
+        const denganBatas = (p, ms) => Promise.race([p, new Promise((_, g) => setTimeout(() => g(new Error('waktu habis')), ms))]);
         let katexMuat = null;
         function muatKatex() {
             if (!katexMuat) {
-                katexMuat = new Promise((ok, gagal) => {
-                    const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css'; document.head.appendChild(css);
-                    muatSkrip('https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js').then(() => muatSkrip('https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/contrib/auto-render.min.js')).then(ok, gagal);
-                });
+                katexMuat = (async () => {
+                    for (const f of SUMBER_KATEX) {
+                        let b; try { b = f(); } catch (e) { continue; }
+                        try {
+                            if (!window.katex) await denganBatas(muatSkrip(b + 'katex.min.js'), 10000);
+                            if (!window.katex) throw new Error('katex kosong');
+                            if (!window.renderMathInElement) await denganBatas(muatSkrip(b + 'contrib/auto-render.min.js'), 10000);
+                            try { await denganBatas(muatSkrip(b + 'contrib/mhchem.min.js'), 10000); } catch (e) { /* tanpa kimia */ }
+                            await denganBatas(new Promise((ok, gagal) => { const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = b + 'katex.min.css'; css.onload = ok; css.onerror = gagal; document.head.appendChild(css); }), 8000).catch(() => {});
+                            window.katexBasis = b;
+                            return b;
+                        } catch (e) { /* coba sumber berikutnya */ }
+                    }
+                    katexMuat = null;
+                    throw new Error('KaTeX tidak dapat dimuat');
+                })();
             }
             return katexMuat;
         }
+        // Pratinjau soal di form Bank Soal: rumus $...$ langsung tampil seperti yang dilihat siswa.
+        function pratinjauSoalForm() {
+            const box = document.getElementById('sb-pratinjau'); if (!box) return;
+            const v = (id) => { const e = document.getElementById(id); return e ? e.value.trim() : ''; };
+            const tanya = v('sb-tanya'), tipe = v('sb-tipe') || 'PG';
+            const opsi = tipe === 'KATEGORI' ? [0, 1, 2, 3, 4].map(i => v('sb-p' + i)) : tipe === 'ISIAN' ? [] : [0, 1, 2, 3, 4].map(i => v('sb-o' + i));
+            const bahas = v('sb-bahas'), teks = [tanya, bahas, ...opsi].join(' ');
+            if (!teks.includes('$') && !teks.includes('\\(')) { box.style.display = 'none'; return; }
+            box.style.display = '';
+            box.innerHTML = '<div style="font-size:0.72rem; color:var(--text-muted); margin-bottom:4px;">👁️ Pratinjau rumus (tampilan untuk siswa)</div>'
+                + '<div>' + esc(tanya).replace(/\n/g, '<br>') + '</div>'
+                + opsi.map((o, i) => o ? `<div style="margin-left:8px;">${tipe === 'KATEGORI' ? (i + 1) + '.' : 'ABCDE'[i] + '.'} ${esc(o)}</div>` : '').join('')
+                + (bahas ? '<div style="margin-top:6px; font-size:0.82rem;"><i>Pembahasan:</i> ' + esc(bahas).replace(/\n/g, '<br>') + '</div>' : '');
+            muatKatex().then(() => renderMathInElement(box, { delimiters: [{ left: '$$', right: '$$', display: true }, { left: '$', right: '$', display: false }, { left: '\\(', right: '\\)', display: false }], throwOnError: false })).catch(() => {});
+        }
+        document.addEventListener('input', (e) => { if (e.target && /^sb-(tanya|o\d|p\d|bahas)$/.test(e.target.id)) { clearTimeout(window.tPratinjau); window.tPratinjau = setTimeout(pratinjauSoalForm, 300); } });
         async function renderMath() {
             try {
                 if (!contentArea.textContent.includes('$')) return;
@@ -2678,6 +3088,7 @@ E.kirimNilai({bagian:menu,skor:o.skor,benar:o.benar,salah:o.salah,rincian:o.jawa
             const kode = document.getElementById('cbt-kode').value.trim(), nis = document.getElementById('cbt-nis').value.trim(), token = document.getElementById('cbt-token').value.trim();
             if (!kode || !nis) { showToast('Isi kode tes dan NIS.', true); return; }
             window.cbtMasuk = { kode, nis, token, intro: null };
+            muatKatex().catch(() => {});
             const r = await sb.rpc('cbt_intro', { p_kode: kode, p_nis: nis, p_token: token });
             if (!r.error && r.data) {
                 if (r.data.error) { showToast(r.data.error, true); return; }
@@ -3102,6 +3513,7 @@ E.kirimNilai({bagian:menu,skor:o.skor,benar:o.benar,salah:o.salah,rincian:o.jawa
                         <input id="sb-ind" placeholder="Indikator soal (satu kalimat, untuk kisi-kisi)" value="${ev('indikator')}" style="grid-column:1 / -1;"></div>
                     <div style="margin-top:8px; font-size:0.8rem;"><b>Nilai Panca Cinta</b> <small style="color:var(--text-muted);">— konteks soal yang menumbuhkan (boleh lebih dari satu, opsional)</small><div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:4px;">${PANCA.map(([k, nm, ik]) => `<label style="display:flex; align-items:center; gap:4px; margin:0; font-weight:400;"><input type="checkbox" class="sb-pc" value="${k}" ${e && (e.panca_cinta || []).includes(k) ? 'checked' : ''} style="width:auto;"> ${ik} ${nm}</label>`).join('')}</div></div>
                     <textarea id="sb-bahas" rows="2" placeholder="Pembahasan (opsional)" style="margin-top:8px;">${ev('pembahasan')}</textarea>
+                    <div id="sb-pratinjau" style="display:none; margin-top:8px; padding:10px 12px; border:1px dashed var(--color-blue); border-radius:8px; font-size:0.9rem; background:rgba(75,163,227,0.06);"></div>
                     ${e ? `<div style="display:flex; gap:8px; margin-top:8px;"><button class="btn-outline" onclick="ubahCbt('editId', null)">Batal</button><button class="btn-submit" style="flex:1;" onclick="simpanSoal()">Simpan Perubahan</button></div>` : '<button class="btn-submit" style="margin-top:8px;" onclick="simpanSoal()">Simpan Soal</button>'}</div>`;
             const stimJudul = (id) => { const s = window.cbtStimulus.find(x => x.id === id); return s ? s.judul : ''; };
             const bentuk = { PG: 'PG', PGK: 'PGK', KATEGORI: 'Kategori', ISIAN: 'Isian' };
@@ -3664,6 +4076,13 @@ E.kirimNilai({bagian:menu,skor:o.skor,benar:o.benar,salah:o.salah,rincian:o.jawa
             const x = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
             const p = (t, o = {}) => `<w:p>${o.h ? '<w:pPr><w:spacing w:after="120"/></w:pPr>' : o.sp ? '<w:pPr><w:spacing w:before="200"/></w:pPr>' : ''}<w:r><w:rPr>${o.b ? '<w:b/>' : ''}${o.i ? '<w:i/>' : ''}${o.c ? '<w:color w:val="' + o.c + '"/>' : ''}${o.sz ? '<w:sz w:val="' + o.sz + '"/>' : ''}</w:rPr><w:t xml:space="preserve">${x(t)}</w:t></w:r></w:p>`;
             const kunci = (t) => p(t, { c: '1D4ED8' }), panduan = (t) => p(t, { c: '475569', sz: 20 });
+            // Rumus contoh ditulis sebagai Equation Word asli agar tampil normal di Word
+            const mr = (t) => `<m:r><m:t xml:space="preserve">${x(t)}</m:t></m:r>`, me = (...a) => '<m:e>' + a.join('') + '</m:e>';
+            const pang = (b, e) => `<m:sSup>${me(mr(b))}<m:sup>${e}</m:sup></m:sSup>`;
+            const pec = (a, b) => `<m:f><m:num>${a}</m:num><m:den>${b}</m:den></m:f>`, akar = (a) => `<m:rad><m:radPr><m:degHide m:val="1"/></m:radPr><m:deg/>${me(a)}</m:rad>`;
+            const rumus = (o) => `<m:oMath>${o}</m:oMath>`, tr = (t) => `<w:r><w:t xml:space="preserve">${x(t)}</w:t></w:r>`;
+            const pm = (bagian, o = {}) => `<w:p>${o.sp ? '<w:pPr><w:spacing w:before="200"/></w:pPr>' : ''}${bagian.map(b => typeof b === 'string' ? (o.c ? `<w:r><w:rPr><w:color w:val="${o.c}"/></w:rPr><w:t xml:space="preserve">${x(b)}</w:t></w:r>` : tr(b)) : b.m).join('')}</w:p>`;
+            const M = (o) => ({ m: rumus(o) });
             const isi = [
                 p('TEMPLATE BANK SOAL EDUVERSE', { b: true, sz: 32, c: '1E3A8A', h: true }),
                 p('Petunjuk (bagian di atas garis MULAI SOAL tidak dibaca aplikasi)', { b: true, sp: true }),
@@ -3673,22 +4092,22 @@ E.kirimNilai({bagian:menu,skor:o.skor,benar:o.benar,salah:o.salah,rincian:o.jawa
                 panduan('4. Baris tambahan (opsional): TP (nomor TP), LEVEL (L1 Pemahaman, L2 Aplikasi, L3 Penalaran), BOBOT, INDIKATOR, PEMBAHASAN, PARSIAL (Y = skor parsial PGK/KATEGORI), LABEL (Benar/Salah, Sesuai/Tidak sesuai, Ya/Tidak, Fakta/Opini), TOLERANSI (ISIAN angka), PANCA CINTA (Allah, Ilmu, Lingkungan, Diri, Tanah Air). Beberapa boleh dalam satu baris dipisah " | ".'),
                 panduan('5. MATERI: nama materi persis seperti di MPI → Materi & TP; berlaku untuk soal di bawahnya. Tanpa MATERI, soal masuk ke materi yang sedang dipilih di Bank Soal.'),
                 panduan('6. STIMULUS: judul, lalu teks stimulus di baris-baris berikutnya. Dipakai oleh soal di bawahnya sampai baris STIMULUS: - (selesai). Stimulus dengan judul yang sudah ada dipakai ulang.'),
-                panduan('7. Rumus: pakai Equation Word (Insert → Equation) atau tulis LaTeX di antara tanda $, misalnya $2^3 \\times 2^2$.'),
+                panduan('7. Rumus: pakai Equation Word (Insert → Equation, atau tekan Alt + =), seperti contoh soal di bawah. Rumus otomatis diubah dan tampil rapi di EDUVERSE. Penulisan LaTeX di antara tanda $ juga tetap diterima.'),
                 panduan('8. Gambar: sisipkan gambar di bawah pertanyaan (atau di bawah teks stimulus); otomatis diunggah. Format PNG/JPG.'),
                 p('=== MULAI SOAL ===', { b: true, c: 'B91C1C', sp: true }),
                 kunci('MATERI: ' + m),
-                p('1. [PG] Hasil dari $2^3 \\times 2^2$ adalah ...', { sp: true }), p('A. 16'), p('B. 32'), p('C. 64'), p('D. 128'),
-                kunci('KUNCI: B'), kunci('TP: 1 | LEVEL: L1 | BOBOT: 1 | PANCA CINTA: Ilmu'), kunci('INDIKATOR: Menentukan hasil perkalian bilangan berpangkat'), kunci('PEMBAHASAN: Dikalikan: $2^{3+2} = 2^5 = 32$.'),
+                pm(['1. [PG] Hasil dari ', M(pang('2', mr('3')) + mr('×') + pang('2', mr('2'))), ' adalah ...'], { sp: true }), p('A. 16'), p('B. 32'), p('C. 64'), p('D. 128'),
+                kunci('KUNCI: B'), kunci('TP: 1 | LEVEL: L1 | BOBOT: 1 | PANCA CINTA: Ilmu'), kunci('INDIKATOR: Menentukan hasil perkalian bilangan berpangkat'), pm(['PEMBAHASAN: Dikalikan: ', M(pang('2', mr('3+2')) + mr('=') + pang('2', mr('5')) + mr('=32')), '.'], { c: '1D4ED8' }),
                 kunci('STIMULUS: Pertumbuhan Bakteri'), p('Sebuah koloni bakteri berlipat dua setiap jam. Mula-mula ada 50 bakteri.', { i: true }),
-                p('2. [PGK] Pernyataan yang benar tentang banyak bakteri adalah ... (pilih semua yang benar)', { sp: true }), p('A. Setelah 1 jam ada 100'), p('B. Setelah 3 jam ada 300'), p('C. Setelah 3 jam ada 400'), p('D. Rumusnya $50 \\cdot 2^t$'),
+                p('2. [PGK] Pernyataan yang benar tentang banyak bakteri adalah ... (pilih semua yang benar)', { sp: true }), p('A. Setelah 1 jam ada 100'), p('B. Setelah 3 jam ada 300'), p('C. Setelah 3 jam ada 400'), pm(['D. Rumusnya ', M(mr('50·') + pang('2', mr('t')))]),
                 kunci('KUNCI: A,C,D | PARSIAL: Y'), kunci('TP: 2 | LEVEL: L2 | BOBOT: 2 | PANCA CINTA: Ilmu, Lingkungan'), kunci('INDIKATOR: Memodelkan pertumbuhan eksponensial'),
                 p('3. [KATEGORI] Tentukan Benar atau Salah untuk setiap pernyataan berikut.', { sp: true }), p('A. Banyak bakteri setelah 2 jam adalah 200'), p('B. Banyak bakteri bertambah 50 setiap jam'), p('C. Setelah 5 jam bakteri lebih dari 1.500'),
                 kunci('KUNCI: B,S,B | LABEL: Benar/Salah | PARSIAL: Y'), kunci('TP: 2 | LEVEL: L3 | BOBOT: 2'), kunci('INDIKATOR: Menalar sifat fungsi eksponensial'),
                 kunci('STIMULUS: -'),
-                p('4. [ISIAN] Nilai dari $4^{-1/2}$ adalah ...', { sp: true }),
-                kunci('KUNCI: 0,5|1/2 | TOLERANSI: 0'), kunci('TP: 1 | LEVEL: L1'), kunci('PEMBAHASAN: $4^{-1/2} = 1/\\sqrt{4} = 1/2$')
+                pm(['4. [ISIAN] Nilai dari ', M(pang('4', mr('−') + pec(mr('1'), mr('2')))), ' adalah ...'], { sp: true }),
+                kunci('KUNCI: 0,5|1/2 | TOLERANSI: 0'), kunci('TP: 1 | LEVEL: L1'), pm(['PEMBAHASAN: ', M(pang('4', mr('−') + pec(mr('1'), mr('2'))) + mr('=') + pec(mr('1'), akar(mr('4'))) + mr('=') + pec(mr('1'), mr('2')))], { c: '1D4ED8' })
             ].join('');
-            const W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
+            const W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math"';
             const blob = buatZip([
                 ['[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>'],
                 ['_rels/.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>'],
@@ -3928,10 +4347,11 @@ E.kirimNilai({bagian:menu,skor:o.skor,benar:o.benar,salah:o.salah,rincian:o.jawa
                     <tr><td class="k">Soal</td><td colspan="3">${esc(x.pertanyaan).replace(/\n/g, '<br>')}${x.gambar_url ? `<br><img src="${esc(x.gambar_url)}" style="max-width:100%; max-height:220px;">` : ''}<br>${x.tipe === 'KATEGORI' ? `<table style="margin:4px 0;"><tr><th>Pernyataan</th><th>${esc(((x.kunci_json || {}).label || ['Benar', 'Salah'])[0])}</th><th>${esc(((x.kunci_json || {}).label || ['Benar', 'Salah'])[1])}</th></tr>${x.opsi.map((o, i) => `<tr><td class="l">${i + 1}. ${esc(o)}</td><td>☐</td><td>☐</td></tr>`).join('')}</table>` : x.tipe === 'ISIAN' ? '<div><i>Jawaban: ..................</i></div>' : x.opsi.map((o, i) => `<div>${x.tipe === 'PGK' ? '☐ ' : ''}${huruf[i]}. ${esc(o)}</div>`).join('')}</td></tr>
                     <tr><td class="k">Kunci Jawaban</td><td><b>${esc(teksKunci(x))}</b></td><td class="k">Pembahasan</td><td>${esc(x.pembahasan || '-').replace(/\n/g, '<br>')}</td></tr>${analisis}</table></div>`;
             }).join('');
-            return `<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><title>Kartu Soal ${esc(T.judul)}</title><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css"><style>@page{size:A4 portrait;margin:10mm}${CSS_DOK}</style>
-                <script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"><\/script><script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/contrib/auto-render.min.js"><\/script>
+            const KB = window.katexBasis || 'https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/';
+            return `<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><title>Kartu Soal ${esc(T.judul)}</title><link rel="stylesheet" href="${KB}katex.min.css"><style>@page{size:A4 portrait;margin:10mm}${CSS_DOK}</style>
+                <script defer src="${KB}katex.min.js"><\/script><script defer src="${KB}contrib/mhchem.min.js"><\/script><script defer src="${KB}contrib/auto-render.min.js"><\/script>
                 <script>window.addEventListener('load', function () { if (window.renderMathInElement) renderMathInElement(document.body, { delimiters: [{ left: '$$', right: '$$', display: true }, { left: '$', right: '$', display: false }], throwOnError: false }); });<\/script></head><body>
-                <div class="noprint"><button onclick="window.print()">🖨️ Cetak / Simpan PDF</button> <small>Rumus dimuat dari internet; tunggu sebentar sebelum mencetak.</small></div>${kopDok('Kartu Soal')}
+                <div class="noprint"><button onclick="window.print()">🖨️ Cetak / Simpan PDF</button> <small>Tunggu rumus tampil rapi sebelum mencetak.</small></div>${kopDok('Kartu Soal')}
                 <h2>KARTU SOAL — ${esc(T.judul.toUpperCase())}</h2><div class="sub">${esc(T.jenis)} • ${D.items.length} soal</div>${kartu}
                 <p class="pk">Dihasilkan oleh EDUVERSE • ${new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}</p></body></html>`;
         }
@@ -4352,7 +4772,7 @@ E.kirimNilai({bagian:menu,skor:o.skor,benar:o.benar,salah:o.salah,rincian:o.jawa
         }
 
         // === PROGRAM PERBAIKAN & PENGAYAAN (nilai awal -> tindak lanjut -> nilai akhir) ===
-        const KOTA_TTD = 'Boalemo';
+        let KOTA_TTD = 'Boalemo';   // diganti dari Menu Admin → Identitas Madrasah
         const PP_INFO = {
             D: { ket: 'Perlu Bimbingan', jenis: 'REMEDIAL', teks: 'Peserta didik diarahkan untuk mendapatkan bimbingan khusus dari guru mata pelajaran guna memahami kembali konsep dasar pada materi yang telah diajarkan.' },
             C: { ket: 'Membuat Rangkuman', jenis: 'REMEDIAL', teks: 'Peserta didik diminta membuat rangkuman pokok bahasan sebagai bentuk penguatan pemahaman terhadap materi yang telah diajarkan.' },
