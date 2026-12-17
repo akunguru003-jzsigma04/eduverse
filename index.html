@@ -723,7 +723,7 @@
                         ${tps.length ? `<div style="font-size:0.8rem; margin-bottom:10px;">${tps.map((t, i) => `<div><b>TP${i + 1}</b> · ${esc(t.deskripsi)}</div>`).join('')}</div>` : ''}
                         <div style="padding:12px; border:1px solid var(--browser-border); border-radius:8px; background:var(--card-bg);">
                             <strong style="font-size:0.9rem;">📄 Laporan &amp; Ekspor</strong>
-                            <div style="display:flex; gap:8px; flex-wrap:wrap; margin:8px 0;"><input value="${esc(d.kelas.wali_kelas || '')}" placeholder="Nama wali kelas" onchange="simpanWali(this.value)" style="flex:1; min-width:160px;"></div>
+                            <div style="font-size:0.82rem; margin:8px 0; color:var(--text-muted);">Wali kelas: <b style="color:var(--text-main);">${esc(d.kelas.wali_kelas || 'belum dipilih')}</b>${d.kelas.wali_kelas ? '' : ' — wali kelas memilih kelasnya di Kelas &amp; Jadwal Saya'}</div>
                             <div style="display:flex; gap:8px; flex-wrap:wrap;">
                                 <button class="btn-outline" onclick="bukaLaporan()">🖨️ Cetak / PDF</button>
                                 <button class="btn-outline" onclick="unduhLaporanExcel()">⬇️ Excel</button>
@@ -747,64 +747,8 @@
                 getHtml: () => htmlProfil()
             },
             kelola: {
-                url: "Dashboard / Kelola Kelas & Siswa",
-                getHtml: async () => {
-                    const judul = '<h2 class="view-title">Kelola Kelas & Siswa</h2>';
-                    if (!sb) return judul + '<p style="color:var(--text-muted);">Fitur ini membutuhkan koneksi Supabase. Isi kunci <b>anon</b> di <code>index.html</code>, lalu buka dari GitHub Pages.</p>';
-                    const [k, s2, g] = await Promise.all([
-                        sb.from('kelas').select('id, nama, tahun_ajaran').order('nama'),
-                        sb.from('siswa').select('id, kelas_id, nis, nama').order('nama'),
-                        sb.from('guru').select('nama').maybeSingle()
-                    ]);
-                    if (k.error || s2.error) return judul + '<p style="color:#b91c1c;">Gagal memuat data. Periksa koneksi, lalu coba lagi.</p>';
-                    const kelas = k.data, siswa = s2.data;
-                    if (!kelas.some(x => x.id === window.kelolaKelas)) window.kelolaKelas = kelas.length ? kelas[0].id : null;
-                    const box = 'padding:14px; border:1px solid var(--browser-border); border-radius:8px; margin-bottom:14px; background:var(--card-bg);';
-                    const h3 = 'color:var(--color-dark-blue); font-size:1rem; margin-bottom:10px;';
-                    const jumlah = (id) => siswa.filter(x => x.kelas_id === id).length;
-                    const baris = 'display:flex; justify-content:space-between; align-items:center; gap:8px; padding:8px 0; border-bottom:1px solid var(--browser-border);';
-                    const daftarKelas = kelas.length ? kelas.map(x => `<div style="${baris}"><div><strong>${esc(x.nama)}</strong> <span style="color:var(--text-muted); font-size:0.8rem;">${esc(x.tahun_ajaran || '')} • ${jumlah(x.id)} siswa</span></div><div style="display:flex; gap:6px;"><button class="btn-outline" onclick="pilihKelas('${x.id}')">${x.id === window.kelolaKelas ? '✔ Dipilih' : 'Pilih'}</button><button class="btn-outline" style="color:#b91c1c; border-color:#b91c1c;" onclick="hapusKelas('${x.id}')">🗑️</button></div></div>`).join('') : '<p style="color:var(--text-muted);">Belum ada kelas.</p>';
-                    const kel = kelas.find(x => x.id === window.kelolaKelas);
-                    let bagianSiswa = '<p style="color:var(--text-muted);">Tambahkan kelas terlebih dahulu.</p>';
-                    if (kel) {
-                        const ds = siswa.filter(x => x.kelas_id === kel.id);
-                        bagianSiswa = `
-                            <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
-                                <input id="sw-nis" placeholder="NIS" style="flex:1; min-width:100px;">
-                                <input id="sw-nama" placeholder="Nama siswa" style="flex:3; min-width:160px;">
-                                <button class="btn-outline" onclick="tambahSiswa()">+ Tambah</button>
-                            </div>
-                            <div style="padding:10px; border:1px dashed var(--browser-border); border-radius:8px; margin-bottom:12px;">
-                                <strong style="font-size:0.9rem;">📗 Impor dari Excel</strong>
-                                <p style="font-size:0.8rem; color:var(--text-muted); margin:4px 0 8px;">Kolom NIS dan Nama, baris pertama berisi judul. Format .xlsx, .xls, atau .csv.</p>
-                                <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
-                                    <input type="file" id="sw-file" accept=".xlsx,.xls,.csv" onchange="bacaExcel(this)" style="flex:1; min-width:180px;">
-                                    <button class="btn-outline" onclick="unduhTemplateSiswa()">⬇️ Template</button>
-                                </div>
-                                <div id="sw-excel-preview"></div>
-                            </div>
-                            <textarea id="sw-bulk" rows="3" placeholder="Impor banyak siswa: satu per baris, format  NIS, Nama  (bisa tempel dari Excel)"></textarea>
-                            <button class="btn-outline" style="margin:8px 0 12px;" onclick="imporSiswa()">⬆️ Impor Daftar</button>
-                            <div style="max-height:260px; overflow:auto;">
-                                <table><tr><th>No</th><th>NIS</th><th>Nama</th><th></th></tr>
-                                ${ds.length ? ds.map((x, i) => `<tr><td>${i + 1}</td><td>${esc(x.nis)}</td><td>${esc(x.nama)}</td><td><button class="btn-outline" style="padding:2px 8px; color:#b91c1c; border-color:#b91c1c;" onclick="hapusSiswa('${x.id}')">🗑️</button></td></tr>`).join('') : '<tr><td colspan="4" style="color:var(--text-muted);">Belum ada siswa di kelas ini.</td></tr>'}
-                                </table>
-                            </div>`;
-                    }
-                    return `
-                        ${judul}
-                        <div style="${box}"><h3 style="${h3}">👤 Profil Guru</h3>
-                            <div style="display:flex; gap:8px; flex-wrap:wrap;"><input id="kl-nama" value="${esc(g.data?.nama || '')}" placeholder="Nama lengkap beserta gelar" style="flex:1; min-width:200px;"><button class="btn-outline" onclick="simpanNama()">Simpan</button></div>
-                            <p style="font-size:0.8rem; color:var(--text-muted); margin-top:6px;">Mata pelajaran: Matematika</p>
-                            <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-top:12px;"><div class="profile-avatar" style="${window.fotoGuru ? `background:url('${window.fotoGuru}') center/cover; font-size:0;` : ''}">👨‍🏫</div><div><input type="file" accept="image/*" onchange="unggahFoto(this)" style="max-width:230px;">${window.fotoGuru ? '<button class="btn-outline" style="margin-top:6px; color:#b91c1c; border-color:#b91c1c;" onclick="hapusFoto()">Hapus Foto</button>' : ''}<p style="font-size:0.75rem; color:var(--text-muted); margin-top:4px;">Foto dipotong persegi dan dikecilkan otomatis. Tampil di ikon avatar dan dashboard.</p></div></div>
-                        </div>
-                        <div style="${box}"><h3 style="${h3}">🏫 Kelas</h3>
-                            <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:6px;"><input id="kl-kelas" placeholder="Nama kelas, mis. X-1" style="flex:2; min-width:140px;"><input id="kl-tahun" value="2026/2027" style="flex:1; min-width:100px;"><button class="btn-outline" onclick="tambahKelas()">+ Tambah</button></div>
-                            ${daftarKelas}
-                        </div>
-                        <div style="${box}"><h3 style="${h3}">🎒 Siswa${kel ? ' — ' + esc(kel.nama) : ''}</h3>${bagianSiswa}</div>${await htmlJadwalKelola(kelas)}
-                    `;
-                }
+                url: "Kelas Saya / Kelas & Jadwal Saya",
+                getHtml: () => htmlKelasSaya()
             },
             infokelas: {
                 url: "Modul Siswa / Info Kelas",
@@ -872,12 +816,14 @@
                     let data;
                     try { data = await ambilJadwalData(st.semester); } catch (e) { return judul + '<p style="color:#b91c1c;">Gagal memuat jadwal. Jalankan supabase_eduverse.sql di Supabase.</p>'; }
                     const kelasAda = Object.keys(data.nama).sort((a, b) => data.nama[a].localeCompare(data.nama[b], 'id', { numeric: true }));
-                    if (st.kelasId === undefined) st.kelasId = guruAuth ? '' : (kelasAda[0] || '');
-                    if (st.kelasId && !data.nama[st.kelasId]) st.kelasId = '';
-                    const kontrol = `<div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px;"><select onchange="ubahJadwal('kelasId', this.value)" style="flex:2; min-width:140px;"><option value="">Semua kelas</option>${kelasAda.map(id => `<option value="${esc(id)}" ${id === st.kelasId ? 'selected' : ''}>${esc(data.nama[id])}</option>`).join('')}</select><select onchange="ubahJadwal('semester', this.value)" style="flex:1; min-width:110px;">${semesterOpsi(st.semester)}</select></div>`;
+                    if (st.kelasId === undefined) st.kelasId = guruAuth ? '__saya' : (kelasAda[0] || '');
+                    if (st.kelasId === '__saya' && !guruAuth) st.kelasId = kelasAda[0] || '';
+                    if (st.kelasId && st.kelasId !== '__saya' && !data.nama[st.kelasId]) st.kelasId = '';
+                    const rowsTampil = st.kelasId === '__saya' ? jadwalSaya(data).rows : data.rows, kelasFilter = st.kelasId === '__saya' ? '' : st.kelasId;
+                    const kontrol = `<div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px;"><select onchange="ubahJadwal('kelasId', this.value)" style="flex:2; min-width:140px;">${guruAuth ? `<option value="__saya" ${st.kelasId === '__saya' ? 'selected' : ''}>Jadwal saya</option>` : ''}<option value="">Semua kelas</option>${kelasAda.map(id => `<option value="${esc(id)}" ${id === st.kelasId ? 'selected' : ''}>${esc(data.nama[id])}</option>`).join('')}</select><select onchange="ubahJadwal('semester', this.value)" style="flex:1; min-width:110px;">${semesterOpsi(st.semester)}</select></div>`;
                     const slots = Object.keys(data.jam).map(Number).sort((a, b) => a - b);
-                    if (!data.rows.length || !slots.length) return judul + kontrol + '<p style="color:var(--text-muted);">Jadwal belum diisi. Guru mengatur jadwal di Kelola Kelas &amp; Siswa.</p>';
-                    const bloks = susunBlok(data.rows, data.nama, st.kelasId);
+                    if (!rowsTampil.length || !slots.length) return judul + kontrol + `<p style="color:var(--text-muted);">${st.kelasId === '__saya' ? 'Jadwal mengajar Anda belum diisi. Isi di <a href="#" onclick="event.preventDefault(); navGuru(\'kelola\')">Kelas &amp; Jadwal Saya</a>.' : 'Jadwal belum diisi. Setiap guru mengisi jadwal mengajarnya di Kelas &amp; Jadwal Saya.'}</p>`;
+                    const bloks = susunBlok(rowsTampil, data.nama, kelasFilter);
                     const dow = new Date().getDay();
                     const palet = ['#bbf7d0', '#bfdbfe', '#fbcfe8', '#fde68a', '#ddd6fe', '#fed7aa', '#a7f3d0', '#fecaca'];
                     const warna = (s) => palet[Array.from(s).reduce((a, c) => a + c.charCodeAt(0), 0) % palet.length];
@@ -889,7 +835,7 @@
                             const b = bl.find(x => x.dari === slots[k]);
                             if (b) {
                                 const span = slots.filter(s => s >= b.dari && s <= b.sampai).length || 1;
-                                const label = st.kelasId ? 'Matematika' : b.ids.map(x => data.nama[x]).join(' / ');
+                                const label = kelasFilter ? (b.mapel || 'Pelajaran') : b.ids.map(x => data.nama[x]).join(' / ');
                                 sel += `<td colspan="${span}" class="jd-blok" style="background:${warna(label + b.jenis)};">${esc(label)}${b.jenis === 'Kokurikuler' ? '<br><small>KO</small>' : ''}</td>`;
                                 k += span;
                             } else { sel += '<td></td>'; k++; }
@@ -1011,7 +957,8 @@
             { k: 'home', l: 'Beranda', i: 'home' },
             { k: 'absen', l: 'Absensi', g: 'Kelas Saya', i: 'cek' },
             { k: 'jurnal', l: 'Jurnal Mengajar', g: 'Kelas Saya', i: 'buku' },
-            { k: 'jadwal', l: 'Jadwal', g: 'Kelas Saya', i: 'kal' },
+            { k: 'kelola', l: 'Kelas & Jadwal Saya', g: 'Kelas Saya', i: 'org' },
+            { k: 'jadwal', l: 'Jadwal Pelajaran', g: 'Kelas Saya', i: 'kal' },
             { k: 'infokelas', l: 'Info Kelas', g: 'Kelas Saya', i: 'info' },
             { k: 'nilai', l: 'Daftar Nilai', g: 'Penilaian', i: 'bintang' },
             { k: 'cbt', l: 'CBT Sumatif', g: 'Penilaian', i: 'monitor' },
@@ -1019,7 +966,6 @@
             { k: 'materi', l: 'Materi & TP', g: 'Materi', i: 'lapis' },
             { k: 'media', l: 'Media Interaktif', g: 'Materi', i: 'play' },
             { k: 'game', l: 'Game Belajar', g: 'Materi', i: 'game' },
-            { k: 'kelola', l: 'Kelas & Siswa', g: 'Pengaturan', i: 'org' },
             { k: 'admin', l: 'Menu Admin', g: 'Pengaturan', i: 'perisai', admin: true },
             { k: 'pembaruan', l: 'Pembaruan Sistem', g: 'Pengaturan', i: 'muat', admin: true },
             { k: 'profil', l: 'Profil Saya', g: 'Pengaturan', i: 'org', sembunyi: true }
@@ -1027,7 +973,8 @@
         function htmlNavGuru() {
             let grp = null;
             return NAV_DEF.filter(d => !d.sembunyi).map(d => {
-                const h = d.g && d.g !== grp ? `<div class="gn-grp">${d.g}</div>` : '';
+                const semuaAdmin = d.g && NAV_DEF.filter(x => x.g === d.g && !x.sembunyi).every(x => x.admin);
+                const h = d.g && d.g !== grp ? `<div class="gn-grp${semuaAdmin ? ' gn-admin' : ''}">${d.g}</div>` : '';
                 grp = d.g || grp;
                 return h + `<button class="gn-item${d.admin ? ' gn-admin' : ''}" data-k="${d.k}" onclick="navGuru('${d.k}')">${ik(d.i)}<span>${esc(d.l)}</span>${d.k === 'admin' ? '<span class="gn-badge" id="gn-badge-admin" style="display:none;"></span>' : ''}</button>`;
             }).join('');
@@ -1085,8 +1032,8 @@
             materi: ['Atur materi per kelas dan semester beserta <b>Tujuan Pembelajaran (TP)</b>. TP dipakai di jurnal, nilai formatif, dan CBT.'],
             media: ['Tambahkan media interaktif cukup dengan <b>tautan</b> (GitHub Pages, YouTube, Canva, Wordwall, Google Drive) atau unggah file .html.', 'Media berpenilaian langsung mengisi <b>Nilai Formatif</b> TP yang dipilih.'],
             game: ['Game belajar untuk siswa. Guru dapat mencobanya terlebih dahulu dari sini.'],
-            kelola: ['Tambah kelas dan siswa (bisa impor Excel), lalu atur jadwal mengajar dan jam pelajaran.'],
-            admin: ['Setujui pendaftaran guru, atur <b>kode pendaftaran</b>, dan isi <b>identitas madrasah</b> untuk kop dan tanda tangan cetakan.'],
+            kelola: ['<b>Jadwal Mengajar Saya</b>: pilih kelas, hari, dan jam yang Anda ajar. Jadwal yang bentrok ditolak otomatis (jam kelas sudah diisi guru lain, atau Anda sudah mengajar kelas lain pada jam itu).', '<b>Wali Kelas</b>: pilih kelas perwalian Anda; nama Anda tampil di laporan dan cetakan.', 'Daftar kelas dan siswa dikelola admin. Bila ada data yang salah, sampaikan ke admin.'],
+            admin: ['Setujui pendaftaran guru, atur <b>kode pendaftaran</b>, dan isi <b>identitas madrasah</b> untuk kop dan tanda tangan cetakan.', '<b>Kelas &amp; Siswa</b>: tambah kelas dan siswa (impor Excel), dan tentukan wali kelas dari akun guru.'],
             pembaruan: ['Periksa versi aplikasi dan database, lalu ikuti langkah yang ditampilkan bila ada pembaruan. Unduh cadangan data secara berkala.'],
             profil: ['Ubah nama, NIP, mata pelajaran, nomor WhatsApp, kata sandi, dan <b>ukuran huruf</b>.']
         };
@@ -1142,7 +1089,7 @@
             let blok = [], adaJadwal = true, peng = [], cbtBuka = [];
             if (sb) {
                 const [j, p, c] = await Promise.allSettled([
-                    (async () => { const data = await ambilJadwalData(semesterSaatIni()); adaJadwal = data.rows.length > 0; if (dow < 1 || dow > 5) return []; return (susunBlok(data.rows, data.nama)[dow] || []).filter(b => data.jam[b.dari] && data.jam[b.sampai]).map(b => ({ m: data.jam[b.dari].mulai, s: data.jam[b.sampai].selesai, ko: b.jenis === 'Kokurikuler', kelas: b.ids.map(id => ({ id, nama: data.nama[id] || '' })) })); })(),
+                    (async () => { const data = jadwalSaya(await ambilJadwalData(semesterSaatIni())); adaJadwal = data.rows.length > 0; if (dow < 1 || dow > 5) return []; return (susunBlok(data.rows, data.nama)[dow] || []).filter(b => data.jam[b.dari] && data.jam[b.sampai]).map(b => ({ m: data.jam[b.dari].mulai, s: data.jam[b.sampai].selesai, ko: b.jenis === 'Kokurikuler', kelas: b.ids.map(id => ({ id, nama: data.nama[id] || '' })) })); })(),
                     muatPengingat(),
                     sb.from('cbt_tes').select('id, judul, kode').eq('status', 'buka')
                 ]);
@@ -1168,7 +1115,7 @@
                 return `<div class="br-jadwal${sorot ? ' kini' : ''}"><div class="br-jam">${jm(b.m)}<br><span style="font-weight:500; font-size:0.8rem;">– ${jm(b.s)}</span></div>
                     <div style="flex:1 1 160px;">${sorot ? `<div style="font-size:0.72rem; font-weight:800; letter-spacing:0.05em; text-transform:uppercase; color:var(--color-blue);">${b === kini ? 'Sedang berlangsung' : 'Berikutnya'}</div>` : ''}<div style="font-weight:700; font-size:1.02rem;">${namaKelas(b)}${b.ko ? ' · Kokurikuler' : g.mapel ? ' · ' + esc(g.mapel) : ''}</div></div>${kanan}</div>`;
             }).join('');
-            const kalimat = !sb ? 'Hubungkan Supabase agar jadwal tampil.' : !adaJadwal ? 'Jadwal mengajar belum diisi. Atur di <b>Kelas &amp; Siswa</b> agar Beranda menampilkan kelas Anda.' : dow < 1 || dow > 5 ? 'Hari ini akhir pekan, tidak ada jadwal mengajar. Selamat beristirahat.' : !blok.length ? 'Tidak ada jadwal mengajar hari ini.' : `Hari ini ada <b>${blok.length} sesi</b> mengajar.` + (kini ? ` Sedang berlangsung: <b>${namaKelas(kini)}</b> sampai ${jm(kini.s)}.` : berikut ? ` Berikutnya: <b>${namaKelas(berikut)}</b> pukul ${jm(berikut.m)}.` : ' Semua sesi hari ini sudah selesai.');
+            const kalimat = !sb ? 'Hubungkan Supabase agar jadwal tampil.' : !adaJadwal ? 'Jadwal mengajar Anda belum diisi. Isi di <b>Kelas &amp; Jadwal Saya</b> agar Beranda menampilkan kelas Anda.' : dow < 1 || dow > 5 ? 'Hari ini akhir pekan, tidak ada jadwal mengajar. Selamat beristirahat.' : !blok.length ? 'Tidak ada jadwal mengajar hari ini.' : `Hari ini ada <b>${blok.length} sesi</b> mengajar.` + (kini ? ` Sedang berlangsung: <b>${namaKelas(kini)}</b> sampai ${jm(kini.s)}.` : berikut ? ` Berikutnya: <b>${namaKelas(berikut)}</b> pukul ${jm(berikut.m)}.` : ' Semua sesi hari ini sudah selesai.');
             // Perlu tindakan
             const item = [];
             peng.slice(0, 4).forEach(x => item.push({ w: '#c2410c', t: `${x.jurnal && x.absen ? 'Absen & jurnal' : x.jurnal ? 'Jurnal' : 'Absen'} ${esc(x.nama)} belum lengkap`, s: `${fTglHari(x.tanggal)} · ${x.jam}`, b: 'Lengkapi', f: x.jurnal ? `bukaJurnalKelas('${x.kelasId}','${x.tanggal}')` : `bukaAbsensiKelas('${x.kelasId}','${x.tanggal}')` }));
@@ -1292,6 +1239,7 @@
             if (error || !data) { window.guruSaya = null; return null; }
             window.guruSaya = Object.assign({ email: user.email }, data);
             window.guruNama = data.nama || '';
+            lepasFoto(); muatFoto();
             return data.status || 'aktif';
         }
         async function masukMode(target, sambut) {
@@ -1373,7 +1321,7 @@
             await sb.auth.signOut(); viewAkun('status', st);
         }
         async function lockGuru() {
-            guruAuth = false; window.guruSaya = null;
+            guruAuth = false; window.guruSaya = null; lepasFoto();
             if (sb) { try { await sb.auth.signOut(); } catch (e) {} }
             applyGuruMode();
             closeDashboard();
@@ -1420,8 +1368,8 @@
             const st = window.adminState;
             const tab = (k, t) => `<button class="btn-outline" style="${st.tab === k ? 'background:var(--color-blue); color:#fff; border-color:var(--color-blue);' : ''}" onclick="window.adminState.tab='${k}'; renderContent('admin')">${t}</button>`;
             await hitungMenunggu();
-            const isi = st.tab === 'kode' ? await htmlAdminKode() : st.tab === 'madrasah' ? htmlAdminMadrasah() : await htmlAdminAkun(st);
-            return `<h2 class="view-title">👑 Menu Admin</h2><div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px;">${tab('akun', '👥 Akun Guru' + (window.jmlMenunggu ? ` <span style="background:#dc2626; color:#fff; border-radius:10px; padding:0 7px; font-size:0.75rem;">${window.jmlMenunggu}</span>` : ''))}${tab('kode', '🔑 Kode Pendaftaran')}${tab('madrasah', '🏫 Identitas Madrasah')}</div>` + isi;
+            const isi = st.tab === 'kode' ? await htmlAdminKode() : st.tab === 'madrasah' ? htmlAdminMadrasah() : st.tab === 'kelas' ? await htmlKelasSiswa(true) : await htmlAdminAkun(st);
+            return `<h2 class="view-title">👑 Menu Admin</h2><div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px;">${tab('akun', '👥 Akun Guru' + (window.jmlMenunggu ? ` <span style="background:#dc2626; color:#fff; border-radius:10px; padding:0 7px; font-size:0.75rem;">${window.jmlMenunggu}</span>` : ''))}${tab('kelas', '🎒 Kelas & Siswa')}${tab('kode', '🔑 Kode Pendaftaran')}${tab('madrasah', '🏫 Identitas Madrasah')}</div>` + isi;
         }
         async function htmlAdminAkun(st) {
             const { data, error } = await sb.from('guru').select('user_id, nama, email, nip, wa, mapel, peran, status, dibuat_pada').order('dibuat_pada', { ascending: false });
@@ -1515,6 +1463,7 @@
             const g = window.guruSaya || {};
             return `<h2 class="view-title">👤 Profil Saya</h2><div style="max-width:520px; display:grid; gap:6px;">
                 <div style="font-size:0.85rem; color:var(--text-muted);">${esc(g.email || '')} • ${g.peran === 'admin' ? '👑 Admin' : 'Guru'} • ${NAMA_STATUS[g.status] || 'Aktif'}</div>
+                <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin:6px 0 4px;"><div class="profile-avatar" style="${window.fotoGuru ? `background:url('${window.fotoGuru}') center/cover; font-size:0;` : ''}">👩‍🏫</div><div><label for="prf-foto" style="margin:0;">Foto profil</label><input type="file" id="prf-foto" accept="image/*" onchange="unggahFoto(this)" style="max-width:230px;">${window.fotoGuru ? '<button class="btn-outline" style="margin-top:6px; color:#b91c1c; border-color:#b91c1c;" onclick="hapusFoto()">Hapus Foto</button>' : ''}<p style="font-size:0.75rem; color:var(--text-muted); margin-top:4px;">Dipotong persegi dan dikecilkan otomatis.</p></div></div>
                 <label>Nama lengkap & gelar *</label><input id="prf-nama" value="${esc(g.nama || '')}">
                 <label>NIP / NUPTK</label><input id="prf-nip" value="${esc(g.nip || '')}">
                 <label>Mata pelajaran *</label>${inputMapel('prf', g.mapel || '')}
@@ -1576,9 +1525,10 @@
         // === PEMBARUAN SISTEM ===
         // Saat merilis versi baru: naikkan APP_VERSI (dan SKEMA_DIBUTUHKAN bila SQL berubah),
         // perbarui CATATAN_VERSI, lalu unggah index.html, supabase_eduverse.sql, dan versi.json ke GitHub.
-        const APP_VERSI = '2026.12.17.2';
-        const SKEMA_DIBUTUHKAN = '2026.12.17.1';
+        const APP_VERSI = '2026.12.17.3';
+        const SKEMA_DIBUTUHKAN = '2026.12.17.3';
         const CATATAN_VERSI = [
+            'Jadwal per guru: tiap guru mengisi jadwal mengajarnya sendiri di Kelas & Jadwal Saya, jadwal bentrok ditolak otomatis. Kelas & Siswa dikelola admin (Menu Admin), wali kelas dipilih dari akun guru. Foto profil per guru.',
             'Tampilan guru baru: menu samping (laptop) dan menu bawah (HP), Beranda "Hari Ini" dengan tombol Absen/Isi Jurnal, Perlu Tindakan, tombol Bantuan, tur singkat, dan pilihan ukuran huruf.',
             'Akun guru: guru mendaftar sendiri (aktif dengan kode pendaftaran atau persetujuan admin), lupa kata sandi, Profil Saya. Menu Admin: akun guru, kode pendaftaran, identitas madrasah. PIN bawaan dihapus.',
             'Rumus CBT (KaTeX): dimuat sejak layar masuk tes, dapat memakai salinan sendiri (folder katex/) dengan cadangan jsDelivr & cdnjs, dan mendukung kimia mhchem (\\ce{…}).',
@@ -1762,6 +1712,81 @@
         }
 
         // === KELOLA DATA (guru) ===
+        // === KELAS & SISWA (data induk, dikelola admin) — KELAS & JADWAL SAYA (guru) ===
+        const segarKelas = () => renderContent(window.menuAktif === 'admin' ? 'admin' : 'kelola');
+        // Baris jadwal milik guru yang sedang masuk (Beranda, pengingat, kelas gabungan).
+        function jadwalSaya(data) {
+            const id = window.guruSaya && window.guruSaya.user_id;
+            if (!id || !data || !data.rows) return data;
+            return Object.assign({}, data, { rows: data.rows.filter(r => r.guru_id === undefined || r.guru_id === id) });
+        }
+        async function htmlKelasSiswa(edit) {
+            const box = 'padding:14px; border:1px solid var(--browser-border); border-radius:12px; margin-bottom:14px; background:var(--card-bg);';
+            const h3 = 'color:var(--color-dark-blue); font-size:1rem; margin-bottom:10px;';
+            const [k, s2, g] = await Promise.all([
+                sb.from('kelas').select('id, nama, tahun_ajaran, wali_kelas, wali_guru_id').order('nama'),
+                sb.from('siswa').select('id, kelas_id, nis, nama').order('nama'),
+                edit ? sb.from('guru').select('user_id, nama, mapel').eq('status', 'aktif').order('nama') : { data: [] }
+            ]);
+            if (k.error || s2.error) return `<p style="color:#b91c1c;">Gagal memuat data (${esc((k.error || s2.error).message)}). Jalankan supabase_eduverse.sql terbaru.</p>`;
+            const kelas = k.data, siswa = s2.data, guru = g.data || [];
+            if (!kelas.some(x => x.id === window.kelolaKelas)) window.kelolaKelas = kelas.length ? kelas[0].id : null;
+            const jumlah = (id) => siswa.filter(x => x.kelas_id === id).length;
+            const baris = 'display:flex; justify-content:space-between; align-items:center; gap:8px; padding:8px 0; border-bottom:1px solid var(--browser-border); flex-wrap:wrap;';
+            const opsiWali = (x) => `<select aria-label="Wali kelas ${esc(x.nama)}" onchange="aturWaliAdmin('${x.id}', this.value)" style="min-width:150px; max-width:220px;"><option value="">— Wali kelas —</option>${guru.map(gr => `<option value="${gr.user_id}" ${gr.user_id === x.wali_guru_id ? 'selected' : ''}>${esc(gr.nama || '(tanpa nama)')}</option>`).join('')}</select>`;
+            const daftarKelas = kelas.length ? kelas.map(x => `<div style="${baris}"><div><strong>${esc(x.nama)}</strong> <span style="color:var(--text-muted); font-size:0.8rem;">${esc(x.tahun_ajaran || '')} • ${jumlah(x.id)} siswa${!edit ? ' • Wali: ' + esc(x.wali_kelas || 'belum ada') : ''}</span></div>
+                <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">${edit ? opsiWali(x) : ''}<button class="btn-outline" onclick="pilihKelas('${x.id}')">${x.id === window.kelolaKelas ? '✔ Dipilih' : 'Lihat siswa'}</button>${edit ? `<button class="btn-outline" style="color:#b91c1c; border-color:#b91c1c;" aria-label="Hapus kelas ${esc(x.nama)}" onclick="hapusKelas('${x.id}')">🗑️</button>` : ''}</div></div>`).join('') : `<p style="color:var(--text-muted);">${edit ? 'Belum ada kelas. Tambahkan di atas.' : 'Belum ada kelas. Admin madrasah yang menambahkan kelas dan siswa.'}</p>`;
+            const kel = kelas.find(x => x.id === window.kelolaKelas);
+            let bagianSiswa = '<p style="color:var(--text-muted);">Belum ada kelas.</p>';
+            if (kel) {
+                const ds = siswa.filter(x => x.kelas_id === kel.id);
+                const tabel = `<div style="max-height:320px; overflow:auto;"><table><tr><th>No</th><th>NIS</th><th>Nama</th>${edit ? '<th></th>' : ''}</tr>
+                    ${ds.length ? ds.map((x, i) => `<tr><td>${i + 1}</td><td>${esc(x.nis)}</td><td style="text-align:left;">${esc(x.nama)}</td>${edit ? `<td><button class="btn-outline" style="padding:2px 8px; color:#b91c1c; border-color:#b91c1c;" aria-label="Hapus ${esc(x.nama)}" onclick="hapusSiswa('${x.id}')">🗑️</button></td>` : ''}</tr>`).join('') : `<tr><td colspan="${edit ? 4 : 3}" style="color:var(--text-muted);">Belum ada siswa.</td></tr>`}</table></div>`;
+                bagianSiswa = edit ? `
+                    <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px;"><input id="sw-nis" placeholder="NIS" style="flex:1; min-width:100px;"><input id="sw-nama" placeholder="Nama siswa" style="flex:3; min-width:160px;"><button class="btn-outline" onclick="tambahSiswa()">+ Tambah</button></div>
+                    <div style="padding:10px; border:1px dashed var(--browser-border); border-radius:8px; margin-bottom:12px;">
+                        <strong style="font-size:0.9rem;">📗 Impor dari Excel</strong>
+                        <p style="font-size:0.8rem; color:var(--text-muted); margin:4px 0 8px;">Kolom NIS dan Nama, baris pertama berisi judul. Format .xlsx, .xls, atau .csv.</p>
+                        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;"><input type="file" id="sw-file" accept=".xlsx,.xls,.csv" onchange="bacaExcel(this)" style="flex:1; min-width:180px;"><button class="btn-outline" onclick="unduhTemplateSiswa()">⬇️ Template</button></div>
+                        <div id="sw-excel-preview"></div>
+                    </div>
+                    <textarea id="sw-bulk" rows="3" placeholder="Impor banyak siswa: satu per baris, format  NIS, Nama  (bisa tempel dari Excel)"></textarea>
+                    <button class="btn-outline" style="margin:8px 0 12px;" onclick="imporSiswa()">⬆️ Impor Daftar</button>${tabel}` : tabel;
+            }
+            return (edit ? `<div style="${box}"><h3 style="${h3}">🏫 Kelas</h3>
+                    <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:6px;"><input id="kl-kelas" placeholder="Nama kelas, mis. X-1" style="flex:2; min-width:140px;"><input id="kl-tahun" value="2026/2027" style="flex:1; min-width:100px;"><button class="btn-outline" onclick="tambahKelas()">+ Tambah</button></div>
+                    <p style="font-size:0.78rem; color:var(--text-muted); margin:4px 0 8px;">Wali kelas dipilih dari akun guru aktif. Guru juga dapat memilih kelas perwaliannya sendiri di <b>Kelas &amp; Jadwal Saya</b>.</p>
+                    ${daftarKelas}</div>`
+                : `<div style="${box}"><h3 style="${h3}">🏫 Kelas &amp; Siswa</h3><p style="font-size:0.8rem; color:var(--text-muted); margin:0 0 8px;">Data kelas dan siswa dikelola admin madrasah. Ada nama atau NIS yang salah? Sampaikan ke admin.${isAdmin() ? ' <a href="#" onclick="event.preventDefault(); window.adminState = Object.assign(window.adminState || {}, { tab: \'kelas\' }); navGuru(\'admin\')">Kelola di Menu Admin →</a>' : ''}</p>${daftarKelas}</div>`)
+                + `<div style="${box}"><h3 style="${h3}">🎒 Siswa${kel ? ' — ' + esc(kel.nama) : ''}</h3>${bagianSiswa}</div>`;
+        }
+        async function aturWaliAdmin(kelasId, guruId) {
+            const { error } = await sb.from('kelas').update({ wali_guru_id: guruId || null }).eq('id', kelasId);
+            if (error) { showToast(/kelas_wali_unik|duplicate/i.test(error.message) ? 'Guru itu sudah menjadi wali kelas lain. Lepaskan dulu perwalian lamanya.' : 'Gagal: ' + error.message, true); segarKelas(); return; }
+            showToast(guruId ? 'Wali kelas disimpan.' : 'Wali kelas dikosongkan.');
+            segarKelas();
+        }
+        // Halaman guru: jadwal mengajar sendiri, kelas perwalian, lihat kelas & siswa
+        async function htmlKelasSaya() {
+            const judul = '<h2 class="view-title">Kelas &amp; Jadwal Saya</h2>';
+            if (!sb) return judul + '<p style="color:var(--text-muted);">Fitur ini membutuhkan koneksi Supabase.</p>';
+            const box = 'padding:14px; border:1px solid var(--browser-border); border-radius:12px; margin-bottom:14px; background:var(--card-bg);';
+            const h3 = 'color:var(--color-dark-blue); font-size:1rem; margin-bottom:10px;';
+            const kq = await sb.from('kelas').select('id, nama, tahun_ajaran, wali_kelas, wali_guru_id').order('nama');
+            if (kq.error) return judul + `<p style="color:#b91c1c;">Gagal memuat kelas: ${esc(kq.error.message)}</p>`;
+            const kelas = kq.data, saya = window.guruSaya && window.guruSaya.user_id, kelasWali = kelas.find(x => x.wali_guru_id === saya);
+            const wali = `<div style="${box}"><h3 style="${h3}">👩‍🏫 Wali Kelas</h3>
+                <p style="font-size:0.82rem; color:var(--text-muted); margin:0 0 8px;">${kelasWali ? `Anda wali kelas <b>${esc(kelasWali.nama)}</b>. Nama Anda tampil sebagai wali kelas di laporan dan cetakan.` : 'Bila Anda wali kelas, pilih kelas perwalian Anda. Satu guru satu kelas; kelas yang sudah punya wali hanya dapat diganti admin.'}</p>
+                <div style="display:flex; gap:8px; flex-wrap:wrap;"><select id="wl-kelas" style="flex:1; min-width:180px;"><option value="">— Bukan wali kelas —</option>${kelas.map(x => { const lain = x.wali_guru_id && x.wali_guru_id !== saya; return `<option value="${x.id}" ${x.id === (kelasWali || {}).id ? 'selected' : ''} ${lain ? 'disabled' : ''}>${esc(x.nama)}${lain ? ' — wali: ' + esc(x.wali_kelas || 'guru lain') : ''}</option>`; }).join('')}</select><button class="btn-submit" style="width:auto; padding:0 18px;" onclick="simpanWaliSaya()">Simpan</button></div></div>`;
+            return judul + await htmlJadwalKelola(kelas) + wali + await htmlKelasSiswa(false);
+        }
+        async function simpanWaliSaya() {
+            const v = document.getElementById('wl-kelas').value || null;
+            const { data, error } = await sb.rpc('wali_pilih', { p_kelas: v });
+            if (error || (data && data.error)) { showToast(error ? 'Gagal: ' + error.message + ' (admin perlu menjalankan supabase_eduverse.sql)' : data.error, true); return; }
+            showToast(v ? 'Anda tercatat sebagai wali kelas ' + (data.kelas || '') + '.' : 'Anda tidak lagi tercatat sebagai wali kelas.');
+            segarKelas();
+        }
         async function kelolaAksi(promise, pesanOk) {
             const { error } = await promise;
             if (error) { showToast('Gagal: ' + error.message, true); return false; }
@@ -1782,18 +1807,18 @@
             const nama = document.getElementById('kl-kelas').value.trim();
             const tahun = document.getElementById('kl-tahun').value.trim();
             if (!nama) { showToast('Isi nama kelas dahulu.', true); return; }
-            if (await kelolaAksi(sb.from('kelas').insert({ nama, tahun_ajaran: tahun || null }), 'Kelas ditambahkan.')) renderContent('kelola');
+            if (await kelolaAksi(sb.from('kelas').insert({ nama, tahun_ajaran: tahun || null }), 'Kelas ditambahkan.')) segarKelas();
         }
-        function pilihKelas(id) { window.kelolaKelas = id; renderContent('kelola'); }
+        function pilihKelas(id) { window.kelolaKelas = id; segarKelas(); }
         async function hapusKelas(id) {
             if (!confirm('Hapus kelas ini beserta seluruh siswa, absensi, dan nilainya?')) return;
-            if (await kelolaAksi(sb.from('kelas').delete().eq('id', id), 'Kelas dihapus.')) renderContent('kelola');
+            if (await kelolaAksi(sb.from('kelas').delete().eq('id', id), 'Kelas dihapus.')) segarKelas();
         }
         async function tambahSiswa() {
             const nis = document.getElementById('sw-nis').value.trim();
             const nama = document.getElementById('sw-nama').value.trim();
             if (!nis || !nama) { showToast('NIS dan nama wajib diisi.', true); return; }
-            if (await kelolaAksi(sb.from('siswa').insert({ kelas_id: window.kelolaKelas, nis, nama }), 'Siswa ditambahkan.')) renderContent('kelola');
+            if (await kelolaAksi(sb.from('siswa').insert({ kelas_id: window.kelolaKelas, nis, nama }), 'Siswa ditambahkan.')) segarKelas();
         }
         async function imporSiswa() {
             const teks = document.getElementById('sw-bulk').value;
@@ -1805,11 +1830,11 @@
             });
             if (!rows.length) { showToast('Tidak ada baris valid. Gunakan format: NIS, Nama.', true); return; }
             const ok = await kelolaAksi(sb.from('siswa').upsert(rows, { onConflict: 'kelas_id,nis' }), rows.length + ' siswa diimpor' + (gagal.length ? ', ' + gagal.length + ' baris dilewati.' : '.'));
-            if (ok) renderContent('kelola');
+            if (ok) segarKelas();
         }
         async function hapusSiswa(id) {
             if (!confirm('Hapus siswa ini beserta absensi dan nilainya?')) return;
-            if (await kelolaAksi(sb.from('siswa').delete().eq('id', id), 'Siswa dihapus.')) renderContent('kelola');
+            if (await kelolaAksi(sb.from('siswa').delete().eq('id', id), 'Siswa dihapus.')) segarKelas();
         }
 
         // === DAILY JOURNAL, RIWAYAT & SINKRON ABSENSI ===
@@ -1977,7 +2002,7 @@
             }
             window.excelSiswa = [];
             showToast(rows.length + ' siswa berhasil diimpor.');
-            renderContent('kelola');
+            segarKelas();
         }
 
         // === ABSENSI: Hadir, Terlambat, Sakit, Izin ===
@@ -2883,7 +2908,7 @@ parent.postMessage({ eduverse: 'nilai', data: { skor: 85, predikat: 'Baik', bagi
                 data = { rows, jam, nama, tahun: '2026/2027' };
             } else {
                 const [jd, jm, kr] = await Promise.all([
-                    sb.from('jadwal').select('id, kelas_id, hari, jam_ke, jenis').eq('semester', semester).order('hari').order('jam_ke'),
+                    sb.from('jadwal').select('id, kelas_id, hari, jam_ke, jenis, mapel, guru_id').eq('semester', semester).order('hari').order('jam_ke'),
                     sb.from('jam_pelajaran').select('jam_ke, mulai, selesai').order('jam_ke'),
                     sb.from('kelas').select('id, nama, tahun_ajaran').order('nama')
                 ]);
@@ -2900,7 +2925,7 @@ parent.postMessage({ eduverse: 'nilai', data: { skor: 85, predikat: 'Baik', bagi
             const per = {};
             rows.filter(r => !filterKelas || r.kelas_id === filterKelas).forEach(r => {
                 const h = (per[r.hari] = per[r.hari] || {});
-                const e = (h[r.jam_ke] = h[r.jam_ke] || { ids: [], jenis: r.jenis || 'Reguler' });
+                const e = (h[r.jam_ke] = h[r.jam_ke] || { ids: [], jenis: r.jenis || 'Reguler', mapel: filterKelas ? (r.mapel || '') : '' });
                 if (!e.ids.includes(r.kelas_id)) e.ids.push(r.kelas_id);
             });
             const urut = (a, b) => (nama[a] || '').localeCompare(nama[b] || '', 'id', { numeric: true });
@@ -2908,20 +2933,20 @@ parent.postMessage({ eduverse: 'nilai', data: { skor: 85, predikat: 'Baik', bagi
             Object.keys(per).forEach(h => {
                 const blok = [];
                 Object.keys(per[h]).map(Number).sort((a, b) => a - b).forEach(j => {
-                    const e = per[h][j], ids = e.ids.slice().sort(urut), kunci = ids.join(',') + '|' + e.jenis, l = blok[blok.length - 1];
-                    if (l && l.kunci === kunci && l.sampai === j - 1) l.sampai = j; else blok.push({ kunci, dari: j, sampai: j, ids, jenis: e.jenis });
+                    const e = per[h][j], ids = e.ids.slice().sort(urut), kunci = ids.join(',') + '|' + e.jenis + '|' + e.mapel, l = blok[blok.length - 1];
+                    if (l && l.kunci === kunci && l.sampai === j - 1) l.sampai = j; else blok.push({ kunci, dari: j, sampai: j, ids, jenis: e.jenis, mapel: e.mapel });
                 });
                 hasil[h] = blok;
             });
             return hasil;
         }
-        function ubahJadwal(k, v) { window.jadwalState[k] = v; renderContent('infokelas'); }
+        function ubahJadwal(k, v) { window.jadwalState[k] = v; renderContent(window.menuAktif === 'jadwal' ? 'jadwal' : 'infokelas'); }
         async function kelasSekarang() {
             if (!sb) return null;
             try {
                 const dow = new Date().getDay();
                 if (dow < 1 || dow > 5) return null;
-                const data = await ambilJadwalData(semesterSaatIni());
+                const data = jadwalSaya(await ambilJadwalData(semesterSaatIni()));
                 const now = jamSekarang();
                 const b = (susunBlok(data.rows, data.nama)[dow] || []).find(x => data.jam[x.sampai] && now < data.jam[x.sampai].selesai);
                 return b ? b.ids[0] : null;
@@ -2961,55 +2986,62 @@ parent.postMessage({ eduverse: 'nilai', data: { skor: 85, predikat: 'Baik', bagi
             return out;
         }
         async function htmlJadwalKelola(kelas) {
-            const box = 'padding:14px; border:1px solid var(--browser-border); border-radius:8px; margin-bottom:14px; background:var(--card-bg);';
+            const box = 'padding:14px; border:1px solid var(--browser-border); border-radius:12px; margin-bottom:14px; background:var(--card-bg);';
             const h3 = 'color:var(--color-dark-blue); font-size:1rem; margin-bottom:10px;';
-            if (!kelas.length) return '';
+            if (!kelas.length) return `<div style="${box}"><h3 style="${h3}">🗓️ Jadwal Mengajar Saya</h3><p style="color:var(--text-muted); font-size:0.85rem;">Belum ada kelas. Admin madrasah perlu menambahkan kelas terlebih dahulu.</p></div>`;
             window.kelolaSem = window.kelolaSem || semesterSaatIni();
             let data;
-            try { data = await ambilJadwalData(window.kelolaSem, true); } catch (e) { return `<div style="${box}"><h3 style="${h3}">🗓️ Jadwal Mengajar</h3><p style="color:#b91c1c; font-size:0.85rem;">Gagal memuat. Jalankan supabase_eduverse.sql di Supabase.</p></div>`; }
+            try { data = jadwalSaya(await ambilJadwalData(window.kelolaSem, true)); } catch (e) { return `<div style="${box}"><h3 style="${h3}">🗓️ Jadwal Mengajar Saya</h3><p style="color:#b91c1c; font-size:0.85rem;">Gagal memuat. Jalankan supabase_eduverse.sql di Supabase.</p></div>`; }
             const hari = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat'], slots = Object.keys(data.jam).map(Number).sort((a, b) => a - b);
-            const daftar = blokPerKelas(data.rows).sort((a, b) => (data.nama[a.kelas_id] || '').localeCompare(data.nama[b.kelas_id] || '', 'id', { numeric: true }) || a.hari - b.hari || a.dari - b.dari)
-                .map(b => `<div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:6px 0; border-bottom:1px solid var(--browser-border); font-size:0.85rem;"><span><strong>${esc(data.nama[b.kelas_id] || '?')}</strong> · ${hari[b.hari - 1]} · ${data.jam[b.dari] ? data.jam[b.dari].mulai : b.dari}–${data.jam[b.sampai] ? data.jam[b.sampai].selesai : b.sampai} · ${b.jenis}</span><button class="btn-outline" style="padding:0 8px; color:#b91c1c; border-color:#b91c1c;" onclick="hapusBlokJadwal('${b.ids.join(',')}')">🗑️</button></div>`).join('') || '<p style="font-size:0.85rem; color:var(--text-muted);">Belum ada jadwal pada semester ini.</p>';
-            return `<div style="${box}"><h3 style="${h3}">🗓️ Jadwal Mengajar</h3>
-                <select onchange="window.kelolaSem=this.value; renderContent('kelola')" style="margin-bottom:10px;">${semesterOpsi(window.kelolaSem)}</select>
+            const mapelSaya = (window.guruSaya && window.guruSaya.mapel) || '';
+            const blok = blokPerKelas(data.rows).sort((a, b) => a.hari - b.hari || a.dari - b.dari || (data.nama[a.kelas_id] || '').localeCompare(data.nama[b.kelas_id] || '', 'id', { numeric: true }));
+            const mapelBlok = (b) => { const r = data.rows.find(x => x.id === b.ids[0]); return r && r.mapel ? r.mapel : ''; };
+            const daftar = blok.length ? blok.map(b => `<div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:8px 0; border-bottom:1px solid var(--browser-border); font-size:0.88rem;"><span><strong>${hari[b.hari - 1]}</strong> · ${data.jam[b.dari] ? data.jam[b.dari].mulai : 'jam ' + b.dari}–${data.jam[b.sampai] ? data.jam[b.sampai].selesai : 'jam ' + b.sampai} · <strong>${esc(data.nama[b.kelas_id] || '?')}</strong> · ${esc(mapelBlok(b))}${b.jenis === 'Kokurikuler' ? ' <small>(KO)</small>' : ''}</span><button class="btn-outline" style="padding:2px 8px; color:#b91c1c; border-color:#b91c1c;" aria-label="Hapus jadwal" onclick="hapusBlokJadwal('${b.ids.join(',')}')">🗑️</button></div>`).join('')
+                : '<p style="color:var(--text-muted); font-size:0.85rem; margin:0;">Belum ada jadwal. Tambahkan jadwal mengajar Anda di bawah; Beranda akan menampilkan kelas Anda setiap hari.</p>';
+            return `<div style="${box}"><h3 style="${h3}">🗓️ Jadwal Mengajar Saya</h3>
+                <select aria-label="Semester" onchange="window.kelolaSem=this.value; segarKelas()" style="margin-bottom:10px; max-width:220px;">${semesterOpsi(window.kelolaSem)}</select>
                 ${daftar}
-                <div style="margin-top:12px; padding-top:10px;"><strong style="font-size:0.9rem;">+ Tambah Blok Jadwal</strong>
-                    <div style="display:flex; gap:10px; flex-wrap:wrap; margin:8px 0; font-size:0.85rem;">${kelas.map(k => `<label style="display:flex; align-items:center; gap:4px;"><input type="checkbox" class="jd-kelas" value="${k.id}" style="width:auto;">${esc(k.nama)}</label>`).join('')}</div>
+                <div style="margin-top:14px; padding-top:4px;"><strong style="font-size:0.92rem;">+ Tambah Jadwal Mengajar</strong>
+                    <div style="font-size:0.8rem; color:var(--text-muted); margin:6px 0;">Pilih kelas yang Anda ajar:</div>
+                    <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px; font-size:0.88rem;">${kelas.map(k => `<label style="display:flex; align-items:center; gap:6px; padding:6px 10px; border:1px solid var(--browser-border); border-radius:999px; margin:0; font-weight:500; cursor:pointer;"><input type="checkbox" class="jd-kelas" value="${k.id}" style="width:auto; margin:0;">${esc(k.nama)}</label>`).join('')}</div>
                     <div style="display:flex; gap:8px; flex-wrap:wrap;">
-                        <select id="jd-hari" style="flex:1; min-width:90px;">${hari.map((h, i) => `<option value="${i + 1}">${h}</option>`).join('')}</select>
-                        <select id="jd-dari" style="flex:1; min-width:110px;">${slots.map(j => `<option value="${j}">Jam ${j} · ${data.jam[j].mulai}</option>`).join('')}</select>
-                        <select id="jd-sampai" style="flex:1; min-width:110px;">${slots.map(j => `<option value="${j}">s.d. ${j} · ${data.jam[j].selesai}</option>`).join('')}</select>
-                        <select id="jd-jenis" style="flex:1; min-width:110px;"><option>Reguler</option><option>Kokurikuler</option></select>
-                        <button class="btn-outline" onclick="tambahJadwal()">Tambah</button>
+                        <select id="jd-hari" aria-label="Hari" style="flex:1; min-width:100px;">${hari.map((h, i) => `<option value="${i + 1}">${h}</option>`).join('')}</select>
+                        <select id="jd-dari" aria-label="Mulai jam ke" style="flex:1; min-width:120px;">${slots.map(j => `<option value="${j}">Jam ${j} · ${data.jam[j].mulai}</option>`).join('')}</select>
+                        <select id="jd-sampai" aria-label="Sampai jam ke" style="flex:1; min-width:120px;">${slots.map(j => `<option value="${j}">s.d. ${j} · ${data.jam[j].selesai}</option>`).join('')}</select>
+                        <select id="jd-jenis" aria-label="Jenis" style="flex:1; min-width:120px;"><option>Reguler</option><option>Kokurikuler</option></select>
+                        <input id="jd-mapel" aria-label="Mata pelajaran" value="${esc(mapelSaya)}" placeholder="Mata pelajaran" style="flex:2; min-width:160px;">
+                        <button class="btn-submit" style="width:auto; padding:0 20px;" onclick="tambahJadwal()">Tambah</button>
                     </div>
-                    <p style="font-size:0.75rem; color:var(--text-muted); margin-top:6px;">Centang lebih dari satu kelas untuk kelas gabungan (misalnya kokurikuler). Jam pelajaran dapat diubah di Table Editor Supabase, tabel jam_pelajaran.</p>
+                    <p style="font-size:0.75rem; color:var(--text-muted); margin-top:6px;">Jadwal yang bentrok ditolak otomatis: jam kelas yang sudah diisi guru lain, atau Anda sudah mengajar kelas lain pada jam itu. Beberapa kelas sekaligus hanya untuk <b>Kokurikuler</b> (kelas gabungan).</p>
                 </div></div>`;
         }
         async function tambahJadwal() {
             const sem = window.kelolaSem || semesterSaatIni();
             const ids = Array.from(document.querySelectorAll('.jd-kelas:checked')).map(c => c.value);
-            const hari = Number(document.getElementById('jd-hari').value), dari = Number(document.getElementById('jd-dari').value), sampai = Number(document.getElementById('jd-sampai').value), jenis = document.getElementById('jd-jenis').value;
-            if (!ids.length) { showToast('Centang minimal satu kelas.', true); return; }
+            const hari = Number(document.getElementById('jd-hari').value), dari = Number(document.getElementById('jd-dari').value), sampai = Number(document.getElementById('jd-sampai').value), jenis = document.getElementById('jd-jenis').value, mapel = document.getElementById('jd-mapel').value.trim();
+            if (!ids.length) { showToast('Pilih minimal satu kelas.', true); return; }
             if (sampai < dari) { showToast('Jam selesai harus setelah jam mulai.', true); return; }
-            const ada = await sb.from('jadwal').select('kelas_id, jenis').eq('semester', sem).eq('hari', hari).gte('jam_ke', dari).lte('jam_ke', sampai);
-            if (ada.error) { showToast('Gagal: ' + ada.error.message + ' (jalankan supabase_eduverse.sql)', true); return; }
-            const lain = ada.data.filter(r => !ids.includes(r.kelas_id) && !(jenis === 'Kokurikuler' && r.jenis === 'Kokurikuler'));
-            if (lain.length) { const n = window.jadwalCache && window.jadwalCache.data.nama[lain[0].kelas_id]; showToast('Bentrok: jam tersebut sudah dipakai kelas ' + (n || 'lain') + '.', true); return; }
+            if (ids.length > 1 && jenis !== 'Kokurikuler') { showToast('Bentrok: Anda tidak dapat mengajar dua kelas reguler pada jam yang sama. Pilih satu kelas, atau jenis Kokurikuler untuk kelas gabungan.', true); return; }
+            if (!mapel) { showToast('Isi mata pelajaran.', true); return; }
             const rows = [];
-            ids.forEach(id => { for (let j = dari; j <= sampai; j++) rows.push({ kelas_id: id, semester: sem, hari, jam_ke: j, mapel: 'Matematika', jenis }); });
-            const { error } = await sb.from('jadwal').upsert(rows, { onConflict: 'kelas_id,semester,hari,jam_ke' });
-            if (error) { showToast('Gagal menyimpan: ' + error.message, true); return; }
-            window.jadwalCache = null;
+            ids.forEach(id => { for (let j = dari; j <= sampai; j++) rows.push({ kelas_id: id, semester: sem, hari, jam_ke: j, mapel, jenis, guru_id: window.guruSaya ? window.guruSaya.user_id : undefined }); });
+            const { error } = await sb.from('jadwal').insert(rows);
+            if (error) {
+                const m = String(error.message || '');
+                showToast(/bentrok/i.test(m) ? m.replace(/^.*?(Bentrok)/i, '$1') : /jadwal_kelas_sem_hari_jam_idx|duplicate/i.test(m) ? 'Bentrok: jam kelas tersebut sudah diisi guru lain.' : /row-level security|permission/i.test(m) ? 'Jadwal ditolak. Jalankan supabase_eduverse.sql terbaru.' : 'Gagal menyimpan: ' + m, true);
+                return;
+            }
+            window.jadwalCache = null; window.pengingatCache = null;
             showToast('Jadwal ditambahkan.');
-            renderContent('kelola');
+            segarKelas();
         }
         async function hapusBlokJadwal(csv) {
-            if (!confirm('Hapus blok jadwal ini?')) return;
+            if (!confirm('Hapus jadwal ini?')) return;
             const { error } = await sb.from('jadwal').delete().in('id', csv.split(','));
             if (error) { showToast('Gagal: ' + error.message, true); return; }
-            window.jadwalCache = null;
+            window.jadwalCache = null; window.pengingatCache = null;
             showToast('Jadwal dihapus.');
-            renderContent('kelola');
+            segarKelas();
         }
 
         // === PENGINGAT & KELAS GABUNGAN ===
@@ -3040,7 +3072,7 @@ parent.postMessage({ eduverse: 'nilai', data: { skor: 85, predikat: 'Baik', bagi
             if (!sb || !guruAuth) { titik([]); return []; }
             const c = window.pengingatCache;
             if (!paksa && c && Date.now() - c.t < 60000) { titik(c.data); return c.data; }
-            const data = await ambilJadwalData(semesterSaatIni());
+            const data = jadwalSaya(await ambilJadwalData(semesterSaatIni()));
             const kand = kandidatPertemuan(data, new Date(), 14);
             let hasil = [];
             if (kand.length) {
@@ -3072,7 +3104,7 @@ parent.postMessage({ eduverse: 'nilai', data: { skor: 85, predikat: 'Baik', bagi
         async function blokGabungan(kelasId, tanggal) {
             const dow = new Date(tanggal + 'T00:00:00').getDay();
             if (dow < 1 || dow > 5) return [];
-            const data = await ambilJadwalData(semesterSaatIni());
+            const data = jadwalSaya(await ambilJadwalData(semesterSaatIni()));
             const b = (susunBlok(data.rows, data.nama)[dow] || []).find(x => x.ids.includes(kelasId) && x.ids.length > 1);
             return b ? b.ids.map(id => ({ id, nama: data.nama[id] })) : [];
         }
@@ -3090,6 +3122,7 @@ parent.postMessage({ eduverse: 'nilai', data: { skor: 85, predikat: 'Baik', bagi
         }
 
         // === EKSPOR JADWAL (gaya aSc, tampilan EDUVERSE), FOTO & PENGUMUMAN ===
+        const singkatMapel = (m) => { const w = String(m).replace(/[^A-Za-z' ]/g, ' ').split(/\s+/).filter(Boolean); return w.length > 1 ? w.map(x => x[0]).join('').toUpperCase().slice(0, 4) : String(m).slice(0, 4).toUpperCase(); };
         function htmlJadwalPDF(data, filter, guru) {
             const slots = Object.keys(data.jam).map(Number).sort((a, b) => a - b);
             const urut = (a, b) => (data.nama[a] || '').localeCompare(data.nama[b] || '', 'id', { numeric: true });
@@ -3105,7 +3138,7 @@ parent.postMessage({ eduverse: 'nilai', data: { skor: 85, predikat: 'Baik', bagi
                     const b = bl.find(x => x.dari === slots[k]);
                     if (b) {
                         const span = slots.filter(s => s >= b.dari && s <= b.sampai).length || 1;
-                        sel += `<td colspan="${span}"><div class="blok" style="background:${latar(b.ids)};"><span class="mm">MM${b.jenis === 'Kokurikuler' ? ' KO' : ''}</span><span class="${b.ids.length > 1 ? 'kecil' : 'besar'}">${b.ids.map(id => esc(data.nama[id])).join('<br>')}</span></div></td>`;
+                        sel += `<td colspan="${span}"><div class="blok" style="background:${latar(b.ids)};"><span class="mm">${esc(filter && b.mapel ? singkatMapel(b.mapel) : '')}${b.jenis === 'Kokurikuler' ? ' KO' : ''}</span><span class="${b.ids.length > 1 ? 'kecil' : 'besar'}">${b.ids.map(id => esc(data.nama[id])).join('<br>')}</span></div></td>`;
                         k += span;
                     } else { sel += '<td></td>'; k++; }
                 }
@@ -3121,17 +3154,19 @@ parent.postMessage({ eduverse: 'nilai', data: { skor: 85, predikat: 'Baik', bagi
                 <div class="kop">${logo}<div><h1>EDUVERSE</h1><p>Ekosistem Belajar Terpadu</p></div><div class="kanan"><b>${esc(NAMA_SEKOLAH)}</b><p>Jadwal Mengajar</p></div></div>
                 <div class="judul"><b>${esc(guru)}</b><div>${sub} • Semester ${esc(data.semester || '')} ${esc(data.tahun || '')} • 1 jam pelajaran = 30 menit</div></div>
                 <table><tr><th class="hari"></th>${slots.map(j => `<th class="jam">${j}<small>${data.jam[j].mulai} - ${data.jam[j].selesai}</small></th>`).join('')}</tr>${baris}</table>
-                <div class="legend">${legend}<span style="background:#fff;">MM = Matematika • KO = Kokurikuler</span></div>
+                <div class="legend">${legend}<span style="background:#fff;">KO = Kokurikuler</span></div>
                 <div class="foot"><span>Dihasilkan oleh EDUVERSE • ${tgl}</span><span>${esc(NAMA_SEKOLAH)}</span></div></body></html>`;
         }
         async function unduhJadwalPDF() {
             const st = window.jadwalState || {}, semester = st.semester || semesterSaatIni();
             let data;
             try { data = await ambilJadwalData(semester); } catch (e) { showToast('Gagal memuat jadwal.', true); return; }
+            const filterPdf = st.kelasId === '__saya' ? '' : (st.kelasId || '');
+            if (st.kelasId === '__saya') data = jadwalSaya(data);
             if (!data.rows.length || !Object.keys(data.jam).length) { showToast('Jadwal belum diisi.', true); return; }
             const w = window.open('', '_blank');
             if (!w) { showToast('Pop-up diblokir browser. Izinkan pop-up untuk situs ini.', true); return; }
-            w.document.write(htmlJadwalPDF({ ...data, semester }, st.kelasId || '', window.guruNama || 'Guru Matematika'));
+            w.document.write(htmlJadwalPDF({ ...data, semester }, filterPdf, st.kelasId === '__saya' ? (window.guruNama || 'Guru') : (filterPdf ? 'Kelas ' + (data.nama[filterPdf] || '') : NAMA_SEKOLAH)));
             w.document.close();
         }
 
@@ -3152,11 +3187,12 @@ parent.postMessage({ eduverse: 'nilai', data: { skor: 85, predikat: 'Baik', bagi
             if (im) im.remove();
             ring.classList.remove('berfoto');
         }
+        const pathFoto = () => 'guru/' + ((window.guruSaya && window.guruSaya.user_id) || 'x') + '.jpg';
         function muatFoto() {
-            if (!sb) return;
-            const url = SUPABASE_URL + '/storage/v1/object/public/foto/guru.jpg?t=' + Math.floor(Date.now() / 60000);
+            if (!sb || !window.guruSaya) return;
+            const url = SUPABASE_URL + '/storage/v1/object/public/foto/' + pathFoto() + '?t=' + Math.floor(Date.now() / 60000);
             const img = new Image();
-            img.onload = () => pasangFoto(url);
+            img.onload = () => { pasangFoto(url); if (guruAuth) pasangNavGuru(); };
             img.src = url;
         }
         async function unggahFoto(input) {
@@ -3170,19 +3206,19 @@ parent.postMessage({ eduverse: 'nilai', data: { skor: 85, predikat: 'Baik', bagi
                 c.getContext('2d').drawImage(img, (img.width - sisi) / 2, (img.height - sisi) / 2, sisi, sisi, 0, 0, 320, 320);
                 URL.revokeObjectURL(img.src);
                 const blob = await new Promise(ok => c.toBlob(ok, 'image/jpeg', 0.85));
-                const { error } = await sb.storage.from('foto').upload('guru.jpg', blob, { upsert: true, contentType: 'image/jpeg', cacheControl: '60' });
+                const { error } = await sb.storage.from('foto').upload(pathFoto(), blob, { upsert: true, contentType: 'image/jpeg', cacheControl: '60' });
                 if (error) { showToast('Gagal mengunggah: ' + error.message + ' (jalankan supabase_eduverse.sql)', true); return; }
-                pasangFoto(SUPABASE_URL + '/storage/v1/object/public/foto/guru.jpg?t=' + Date.now());
+                pasangFoto(SUPABASE_URL + '/storage/v1/object/public/foto/' + pathFoto() + '?t=' + Date.now());
                 showToast('Foto disimpan.');
-                renderContent('kelola');
+                pasangNavGuru(); renderContent('profil');
             } catch (e) { showToast('Gagal: ' + e.message, true); }
         }
         async function hapusFoto() {
-            const { error } = await sb.storage.from('foto').remove(['guru.jpg']);
+            const { error } = await sb.storage.from('foto').remove([pathFoto()]);
             if (error) { showToast('Gagal: ' + error.message, true); return; }
             lepasFoto();
             showToast('Foto dihapus.');
-            renderContent('kelola');
+            pasangNavGuru(); renderContent('profil');
         }
 
         // --- pengumuman ---

@@ -1,6 +1,6 @@
 -- =====================================================================
 --  EDUVERSE — Skema Supabase lengkap (satu file)
---  Versi skema: 2026.12.17.1
+--  Versi skema: 2026.12.17.3
 --  Menggantikan supabase_schema.sql dan seluruh supabase_patch_1 s.d. 17.
 --
 --  Cara pakai:
@@ -23,7 +23,7 @@
 create table if not exists public.guru (
   user_id uuid primary key references auth.users(id) on delete cascade,
   nama text,
-  mapel text default 'Matematika'
+  mapel text
 );
 alter table public.guru add column if not exists mapel text;
 alter table public.guru alter column mapel drop default;   -- EDUVERSE untuk semua mapel
@@ -487,6 +487,23 @@ delete from public.jurnal a
 alter table public.jadwal drop constraint if exists jadwal_kelas_id_hari_jam_ke_key;
 
 
+-- Jadwal per guru: tiap baris milik guru pengampu. Jadwal lama (sebelum ada akun banyak guru) menjadi milik admin pertama.
+alter table public.jadwal add column if not exists guru_id uuid references public.guru(user_id) on delete set null;
+alter table public.jadwal alter column guru_id set default auth.uid();
+do $$
+begin
+  if exists (select 1 from public.jadwal where guru_id is null) then
+    if exists (select 1 from pg_trigger where tgname = 'jadwal_cek') then alter table public.jadwal disable trigger jadwal_cek; end if;
+    update public.jadwal set guru_id = (select user_id from public.guru where peran = 'admin' and status = 'aktif' order by dibuat_pada nulls first limit 1)
+     where guru_id is null;
+    if exists (select 1 from pg_trigger where tgname = 'jadwal_cek') then alter table public.jadwal enable trigger jadwal_cek; end if;
+  end if;
+end $$;
+create index if not exists idx_jadwal_guru on public.jadwal(guru_id, semester, hari, jam_ke);
+-- Wali kelas = akun guru (satu guru satu kelas perwalian)
+alter table public.kelas add column if not exists wali_guru_id uuid references public.guru(user_id) on delete set null;
+create unique index if not exists kelas_wali_unik on public.kelas(wali_guru_id) where wali_guru_id is not null;
+
 -- =====================================================================
 -- 5. ATURAN DATA (constraint) — dibuat ulang agar seragam
 -- =====================================================================
@@ -586,6 +603,95 @@ begin
     execute format('grant select on public.%I to anon', t);
   end loop;
 end $$;
+
+-- Kelas, siswa, jam pelajaran = data induk: diubah admin, dilihat semua guru.
+do $$
+declare t text;
+begin
+  foreach t in array array['kelas','siswa','jam_pelajaran']
+  loop
+    execute format('drop policy if exists "guru_kelola" on public.%I', t);
+    execute format('drop policy if exists "admin_kelola" on public.%I', t);
+    execute format('create policy "admin_kelola" on public.%I for all to authenticated using (public.is_admin()) with check (public.is_admin())', t);
+    execute format('drop policy if exists "guru_baca" on public.%I', t);
+    execute format('create policy "guru_baca" on public.%I for select to authenticated using (public.is_guru())', t);
+  end loop;
+end $$;
+-- Jadwal: tiap guru mengatur jadwal mengajarnya sendiri; admin dapat mengatur semua.
+drop policy if exists "guru_kelola" on public.jadwal;
+drop policy if exists "jadwal_tambah" on public.jadwal;
+create policy "jadwal_tambah" on public.jadwal for insert to authenticated with check (public.is_guru() and (guru_id = auth.uid() or public.is_admin()));
+drop policy if exists "jadwal_ubah" on public.jadwal;
+create policy "jadwal_ubah" on public.jadwal for update to authenticated using (guru_id = auth.uid() or public.is_admin()) with check (public.is_guru() and (guru_id = auth.uid() or public.is_admin()));
+drop policy if exists "jadwal_hapus" on public.jadwal;
+create policy "jadwal_hapus" on public.jadwal for delete to authenticated using (public.is_guru() and (guru_id = auth.uid() or public.is_admin()));
+
+-- Tolak jadwal bentrok: (1) jam kelas itu sudah diisi guru lain, (2) guru mengajar dua kelas pada jam yang sama
+-- (kecuali kokurikuler gabungan). Guru biasa hanya dapat mengisi jadwal atas namanya sendiri.
+create or replace function public.jadwal_cek()
+returns trigger
+language plpgsql security definer set search_path = public as $$
+declare r record; v_hari text := (array['Senin','Selasa','Rabu','Kamis','Jumat'])[new.hari];
+begin
+  if auth.uid() is not null and not public.is_admin() then new.guru_id := auth.uid(); end if;
+  if coalesce(trim(new.mapel), '') = '' then new.mapel := coalesce((select mapel from public.guru where user_id = new.guru_id), 'Mapel'); end if;
+  select k.nama as kelas, j.mapel, g.nama as guru into r
+    from public.jadwal j join public.kelas k on k.id = j.kelas_id left join public.guru g on g.user_id = j.guru_id
+   where j.kelas_id = new.kelas_id and j.semester = new.semester and j.hari = new.hari and j.jam_ke = new.jam_ke and j.id <> new.id
+   limit 1;
+  if found then
+    raise exception 'Bentrok: kelas % pada % jam ke-% sudah diisi % (%).', r.kelas, v_hari, new.jam_ke,
+      case when (select guru_id from public.jadwal where kelas_id = new.kelas_id and semester = new.semester and hari = new.hari and jam_ke = new.jam_ke and id <> new.id limit 1) = auth.uid() then 'oleh Anda' else coalesce(r.guru, 'guru lain') end, r.mapel;
+  end if;
+  if new.guru_id is not null then
+    select k.nama as kelas into r
+      from public.jadwal j join public.kelas k on k.id = j.kelas_id
+     where j.guru_id = new.guru_id and j.semester = new.semester and j.hari = new.hari and j.jam_ke = new.jam_ke
+       and j.kelas_id <> new.kelas_id and j.id <> new.id and not (j.jenis = 'Kokurikuler' and new.jenis = 'Kokurikuler')
+     limit 1;
+    if found then
+      raise exception 'Bentrok: % sudah mengajar kelas % pada % jam ke-%.', case when new.guru_id = auth.uid() then 'Anda' else 'guru ini' end, r.kelas, v_hari, new.jam_ke;
+    end if;
+  end if;
+  return new;
+end $$;
+drop trigger if exists jadwal_cek on public.jadwal;
+create trigger jadwal_cek before insert or update on public.jadwal for each row execute function public.jadwal_cek();
+
+-- Nama wali kelas (teks untuk cetakan) mengikuti akun guru yang dipilih.
+create or replace function public.kelas_wali_sinkron()
+returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if new.wali_guru_id is distinct from old.wali_guru_id then
+    new.wali_kelas := (select nama from public.guru where user_id = new.wali_guru_id);
+  end if;
+  return new;
+end $$;
+drop trigger if exists kelas_wali_sinkron on public.kelas;
+create trigger kelas_wali_sinkron before update on public.kelas for each row execute function public.kelas_wali_sinkron();
+
+-- Guru memilih kelas perwaliannya dari akunnya (kosong = berhenti menjadi wali kelas).
+create or replace function public.wali_pilih(p_kelas uuid)
+returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare v_uid uuid := auth.uid(); k record;
+begin
+  if not public.is_guru() then return jsonb_build_object('error', 'Hanya guru aktif.'); end if;
+  if p_kelas is null then
+    update public.kelas set wali_guru_id = null where wali_guru_id = v_uid;
+    return jsonb_build_object('ok', true);
+  end if;
+  select kl.id, kl.nama, kl.wali_guru_id, g.nama as wali into k from public.kelas kl left join public.guru g on g.user_id = kl.wali_guru_id where kl.id = p_kelas;
+  if not found then return jsonb_build_object('error', 'Kelas tidak ditemukan.'); end if;
+  if k.wali_guru_id is not null and k.wali_guru_id <> v_uid then
+    return jsonb_build_object('error', 'Kelas ' || k.nama || ' sudah memiliki wali kelas (' || coalesce(k.wali, 'guru lain') || '). Hubungi admin bila perlu diganti.');
+  end if;
+  update public.kelas set wali_guru_id = null where wali_guru_id = v_uid and id <> p_kelas;
+  update public.kelas set wali_guru_id = v_uid where id = p_kelas;
+  return jsonb_build_object('ok', true, 'kelas', k.nama);
+end $$;
+grant execute on function public.wali_pilih(uuid) to authenticated;
 
 -- Pengumuman: murid hanya melihat yang aktif
 drop policy if exists "baca_publik" on public.pengumuman;
@@ -701,6 +807,7 @@ begin
          wa = left(nullif(trim(p_wa), ''), 20), mapel = left(nullif(trim(p_mapel), ''), 80)
    where user_id = auth.uid();
   if not found then return jsonb_build_object('error', 'Akun guru tidak ditemukan.'); end if;
+  update public.kelas set wali_kelas = left(trim(p_nama), 120) where wali_guru_id = auth.uid();   -- nama wali di cetakan ikut berubah
   return jsonb_build_object('ok', true);
 end $$;
 grant execute on function public.guru_profil(text, text, text, text) to authenticated;
@@ -1376,11 +1483,11 @@ on conflict (id) do update set public = true, file_size_limit = 10485760, allowe
 drop policy if exists "foto_baca" on storage.objects;
 create policy "foto_baca" on storage.objects for select to anon, authenticated using (bucket_id = 'foto');
 drop policy if exists "foto_guru_tambah" on storage.objects;
-create policy "foto_guru_tambah" on storage.objects for insert to authenticated with check (bucket_id = 'foto' and public.is_guru());
+create policy "foto_guru_tambah" on storage.objects for insert to authenticated with check (bucket_id = 'foto' and public.is_guru() and (name like 'guru/' || auth.uid()::text || '.%' or public.is_admin()));
 drop policy if exists "foto_guru_ubah" on storage.objects;
-create policy "foto_guru_ubah" on storage.objects for update to authenticated using (bucket_id = 'foto' and public.is_guru()) with check (bucket_id = 'foto' and public.is_guru());
+create policy "foto_guru_ubah" on storage.objects for update to authenticated using (bucket_id = 'foto' and public.is_guru() and (name like 'guru/' || auth.uid()::text || '.%' or public.is_admin())) with check (bucket_id = 'foto' and public.is_guru() and (name like 'guru/' || auth.uid()::text || '.%' or public.is_admin()));
 drop policy if exists "foto_guru_hapus" on storage.objects;
-create policy "foto_guru_hapus" on storage.objects for delete to authenticated using (bucket_id = 'foto' and public.is_guru());
+create policy "foto_guru_hapus" on storage.objects for delete to authenticated using (bucket_id = 'foto' and public.is_guru() and (name like 'guru/' || auth.uid()::text || '.%' or public.is_admin()));
 
 drop policy if exists "media_guru_baca" on storage.objects;
 create policy "media_guru_baca" on storage.objects for select to authenticated using (bucket_id = 'media' and public.is_guru());
@@ -1426,7 +1533,7 @@ declare
                         'materi','tp','nilai_formatif','nilai_sumatif','pp_sesi','stimulus','soal_bank',
                         'cbt_tes','cbt_tes_kelas','cbt_tes_soal','cbt_sesi','cbt_jawaban','cbt_hasil_materi',
                         'cbt_hasil_tp','nilai_sas','media','media_hasil','sistem','sistem_riwayat'];
-  fungsi text[] := array['is_guru','is_admin','guru_jaga','guru_buat','guru_dari_auth','guru_daftar','guru_profil','jadikan_admin','cbt_token_hitung','cbt_token','cbt_opsi_asli','cbt_opsi_tampil','cbt_angka',
+  fungsi text[] := array['is_guru','is_admin','guru_jaga','guru_buat','guru_dari_auth','guru_daftar','guru_profil','jadikan_admin','jadwal_cek','kelas_wali_sinkron','wali_pilih','cbt_token_hitung','cbt_token','cbt_opsi_asli','cbt_opsi_tampil','cbt_angka',
                          'cbt_skor_butir','cbt_butir','cbt_nilai','cbt_sisa','cbt_periksa','cbt_intro','cbt_mulai',
                          'cbt_ikrar','cbt_jawab','cbt_ping','cbt_lapor','cbt_umpan_tp','cbt_selesai','cbt_refleksi',
                          'cbt_tutup_sesi','cbt_nilai_ulang','cbt_ubah_kunci','cbt_ubah_kunci_json','cbt_anulir',
@@ -1455,7 +1562,8 @@ begin
                         or (p.proname = 'cbt_intro' and not ('p_token' = any(coalesce(p.proargnames, '{}'))))
                         or (p.proname = 'media_kirim' and p.prosrc not like '%v_pred%')
                         or (p.proname = 'media_daftar' and p.prosrc not like '%md.url%')
-                        or (p.proname = 'is_guru' and p.prosrc not like '%status%'))),
+                        or (p.proname = 'is_guru' and p.prosrc not like '%status%')
+                        or (p.proname = 'guru_profil' and p.prosrc not like '%wali_kelas%'))),
     'bucket_kurang', (select coalesce(jsonb_agg(b), '[]'::jsonb) from unnest(bucket) b
                        where not exists (select 1 from storage.buckets sb where sb.id = b)),
     'riwayat', (select coalesce(jsonb_agg(jsonb_build_object('versi', r.versi, 'pada', r.dijalankan) order by r.dijalankan desc), '[]'::jsonb)
@@ -1486,9 +1594,9 @@ begin
 end $$;
 
 -- Catat versi skema (dibaca menu Pembaruan Sistem)
-insert into public.sistem (kunci, nilai, diperbarui) values ('versi_skema', '2026.12.17.1', now())
+insert into public.sistem (kunci, nilai, diperbarui) values ('versi_skema', '2026.12.17.3', now())
 on conflict (kunci) do update set nilai = excluded.nilai, diperbarui = now();
-insert into public.sistem_riwayat (versi) values ('2026.12.17.1');
+insert into public.sistem_riwayat (versi) values ('2026.12.17.3');
 
 notify pgrst, 'reload schema';
 
