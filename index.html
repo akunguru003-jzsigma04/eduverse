@@ -310,12 +310,120 @@
         body.kontras .cbt-no.aktif { outline: 3px solid #00e5ff; }
         body.kontras .game-soal, body.kontras .cbt-stimulus { background: #000; color: #fff; border-color: #fff; }
         body.kontras .btn-submit { background: #ffe600; color: #000; }
+        /* ===== Tampilan guru: sidebar (laptop) + menu bawah (HP), tanpa bingkai browser ===== */
+        #guru-nav, #guru-tab, #nav-tirai, .nav-aksi .bantu-btn { display: none; }
+        .gi { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+        body.guru-shell { --nav-w: 256px; }
+        body.guru-shell header, body.guru-shell .orbit-svg, body.guru-shell .menu-column, body.guru-shell .avatar-hub { display: none !important; }
+        body.guru-shell #guru-nav { display: flex; position: fixed; top: 0; left: 0; bottom: 0; width: var(--nav-w); box-sizing: border-box; flex-direction: column; background: var(--browser-bg); border-right: 1px solid var(--browser-border); padding: 18px 12px 14px; overflow-y: auto; z-index: 60; }
+        body.guru-shell .portal-wrapper { display: block; max-width: none; width: auto; height: auto; padding: 0 0 0 var(--nav-w); margin: 0; }
+        body.guru-shell .browser-window { display: flex !important; max-width: none; width: 100%; min-height: 100vh; margin: 0; border-radius: 0; box-shadow: none; animation: none; order: 0; }
+        body.guru-shell .browser-header { display: none; }
+        body.guru-shell .browser-nav { position: sticky; top: 0; z-index: 30; padding: 12px 28px; min-height: 60px; box-sizing: border-box; font-size: 0.95rem; gap: 10px; font-family: inherit; }
+        body.guru-shell { overflow-x: hidden; }
+        body.guru-shell .sync-btn { display: inline-flex; align-items: center; gap: 4px; min-height: 40px; padding: 0 12px; border: 1px solid var(--browser-border); border-radius: 10px; font-size: 0.85rem; font-weight: 600; color: var(--text-main); background: var(--card-bg); }
+        .br-aksi, .br-aksi2 { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border-radius: 10px; font: inherit; font-size: 0.88rem; font-weight: 700; cursor: pointer; }
+        .br-aksi { background: #1d5fbf; color: #fff; border: 1px solid #1d5fbf; }
+        .br-aksi2 { background: transparent; color: #1d5fbf; border: 1px solid #1d5fbf; }
+        body.dark-mode .br-aksi2, body.dark-mode .br-tindak button { color: #93c5fd; border-color: #93c5fd; }
+        .br-tindak button { color: #1d5fbf; }
+        .br-aksi:hover, .br-aksi2:hover { filter: brightness(0.93); }
+        body.guru-shell #browser-url { font-weight: 700; color: var(--text-main); }
+        body.guru-shell #browser-url .crumb { color: var(--text-muted); font-weight: 500; }
+        body.guru-shell .browser-content { width: 100%; max-width: 1240px; box-sizing: border-box; margin: 0 auto; padding: 24px 28px 48px; }
+        body.guru-shell .nav-aksi .bantu-btn { display: inline-flex; }
+        .nav-aksi { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+        .nav-aksi button { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--browser-border); background: var(--card-bg); color: var(--text-main); font: inherit; font-size: 0.85rem; font-weight: 600; cursor: pointer; }
+        .gn-brand { display: flex; align-items: center; gap: 10px; padding: 0 8px 14px; }
+        .gn-brand b { display: block; font-weight: 800; letter-spacing: 0.08em; color: var(--color-dark-blue); font-size: 1.1rem; }
+        .gn-brand small { display: block; color: var(--text-muted); font-size: 0.75rem; }
+        .gn-grp { font-size: 0.7rem; font-weight: 800; letter-spacing: 0.07em; text-transform: uppercase; color: var(--text-muted); margin: 12px 10px 3px; }
+        .gn-item { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 39px; padding: 0 10px; border: 0; border-radius: 10px; background: none; color: var(--text-main); font: inherit; font-size: 0.93rem; font-weight: 500; text-align: left; cursor: pointer; }
+        .gn-item:hover { background: rgba(75,163,227,0.1); }
+        .gn-item.aktif { background: rgba(75,163,227,0.16); color: var(--color-dark-blue); font-weight: 700; }
+        .gn-item .gn-badge { margin-left: auto; background: #c2410c; color: #fff; font-size: 0.72rem; font-weight: 700; border-radius: 999px; padding: 1px 8px; }
+        .gn-bawah { margin-top: auto; padding-top: 16px; display: flex; flex-direction: column; gap: 6px; }
+        .gn-profil { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px; border: 1px solid var(--browser-border); border-radius: 12px; background: none; color: var(--text-main); font: inherit; text-align: left; cursor: pointer; }
+        .gn-ava { width: 40px; height: 40px; border-radius: 50%; background: var(--color-dark-blue); color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 700; flex: none; background-size: cover; background-position: center; }
+        .gn-baris { display: flex; gap: 6px; }
+        .gn-baris button { flex: 1; min-height: 40px; border-radius: 10px; border: 1px solid var(--browser-border); background: none; color: var(--text-main); font: inherit; font-size: 0.8rem; font-weight: 600; cursor: pointer; }
+        body.fokus-game #guru-nav, body.fokus-game #guru-tab, body.fokus-game #nav-tirai { display: none !important; }
+        body.guru-shell.fokus-game .portal-wrapper { padding: 20px; display: flex; flex-direction: column; align-items: center; }
+        body.guru-shell.fokus-game .browser-window { min-height: 70vh; border-radius: 12px; }
+        body.guru-shell.fokus-game .browser-header { display: flex; }
+        @media (max-width: 899px) {
+            body.guru-shell #guru-nav { transform: translateX(-105%); transition: transform 0.2s ease; box-shadow: 0 10px 40px rgba(0,0,0,0.25); width: min(300px, 86vw); }
+            body.guru-shell.nav-buka #guru-nav { transform: none; }
+            body.guru-shell.nav-buka #nav-tirai { display: block; position: fixed; inset: 0; background: rgba(15,23,42,0.45); z-index: 55; }
+            body.guru-shell .portal-wrapper { padding: 0 0 76px; }
+            body.guru-shell .browser-nav { padding: 10px 14px; min-height: 54px; }
+            body.guru-shell .browser-content { padding: 16px 14px 28px; }
+            body.guru-shell #guru-tab { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 50; background: var(--browser-bg); border-top: 1px solid var(--browser-border); padding: 4px 4px calc(8px + env(safe-area-inset-bottom)); }
+            #guru-tab button { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 56px; border: 0; background: none; color: var(--text-muted); font: inherit; font-size: 0.7rem; font-weight: 600; cursor: pointer; position: relative; }
+            #guru-tab button.aktif { color: var(--color-blue); }
+            .nav-aksi .lbl { display: none; }
+            body.guru-shell .btn-submit, body.guru-shell .btn-outline { min-height: 44px; }
+            body.guru-shell .browser-content input, body.guru-shell .browser-content select, body.guru-shell .browser-content textarea { font-size: 16px; }
+            body.guru-shell .browser-content table { display: block; max-width: 100%; overflow-x: auto; }
+            body.guru-shell .toast { bottom: 88px; right: 12px; left: 12px; text-align: center; }
+            .br-statgrup { display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+            .br-statgrup .br-stat { flex-direction: column; align-items: flex-start; gap: 2px; padding: 12px; }
+            .br-statgrup .br-stat .n { font-size: 1.5rem; min-width: 0; }
+            .br-statgrup .br-stat b { font-size: 0.78rem; line-height: 1.25; }
+            .br-statgrup .br-stat small { display: none; }
+            .br-hero h2 { font-size: 1.45rem; }
+            .br-jam { width: auto; }
+        }
+        /* ukuran huruf (Profil Saya) */
+        html.huruf-besar { font-size: 112.5%; }
+        html.huruf-xbesar { font-size: 125%; }
+        /* Beranda guru */
+        .br-hero { background: var(--color-dark-blue); color: #fff; border-radius: 18px; padding: 24px 26px; display: flex; flex-direction: column; justify-content: center; gap: 8px; }
+        body.dark-mode .br-hero { background: #1e3a8a; }
+        .br-hero h2 { margin: 0; font-size: 1.85rem; line-height: 1.2; font-weight: 800; color: #fff; }
+        .br-hero .tgl { font-size: 0.85rem; color: #c7d7f5; }
+        .br-hero p { margin: 0; color: #e2eafb; line-height: 1.5; }
+        .br-chip { display: inline-flex; align-items: center; gap: 8px; background: rgba(255,255,255,0.13); border-radius: 999px; padding: 6px 14px; font-size: 0.85rem; align-self: flex-start; }
+        .br-baris { display: flex; flex-wrap: wrap; gap: 16px; align-items: stretch; margin-top: 16px; }
+        .br-kartu { background: var(--card-bg); border: 1px solid var(--browser-border); border-radius: 16px; padding: 18px 20px; box-sizing: border-box; }
+        .br-kartu h3 { margin: 0 0 12px; font-size: 1.1rem; color: var(--text-main); }
+        .br-stat { display: flex; align-items: center; gap: 14px; }
+        .br-stat .n { font-size: 1.9rem; font-weight: 800; min-width: 44px; }
+        .br-stat b { display: block; font-size: 0.95rem; }
+        .br-stat small { color: var(--text-muted); font-size: 0.8rem; }
+        .br-jadwal { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--browser-border); border-radius: 14px; margin-bottom: 10px; }
+        .br-jadwal.kini { border: 2px solid var(--color-blue); background: rgba(75,163,227,0.08); }
+        .br-jam { width: 90px; font-weight: 700; color: var(--text-muted); line-height: 1.3; }
+        .br-jadwal.kini .br-jam { color: var(--color-blue); }
+        .br-pill { font-size: 0.78rem; font-weight: 700; border-radius: 999px; padding: 4px 12px; }
+        .br-tindak { display: flex; align-items: center; gap: 12px; padding: 11px 0; border-bottom: 1px solid var(--browser-border); }
+        .br-tindak:last-child { border-bottom: 0; }
+        .br-tindak .titik { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+        .br-tindak button { border: 0; background: none; font: inherit; font-weight: 700; cursor: pointer; min-height: 40px; padding: 0 6px; }
+        .br-pintas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+        .br-pintas button { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 14px; border: 1px solid var(--browser-border); border-radius: 12px; background: none; color: var(--text-main); font: inherit; font-weight: 600; font-size: 0.88rem; cursor: pointer; text-align: left; min-height: 72px; }
+        .br-pintas button:hover, .br-tindak button:hover { filter: brightness(0.92); }
+        .tur-titik { display: flex; gap: 6px; justify-content: center; margin: 10px 0 0; }
+        .tur-titik span { width: 8px; height: 8px; border-radius: 50%; background: var(--browser-border); }
+        .tur-titik span.on { background: var(--color-blue); }
+        @media (prefers-reduced-motion: reduce) { body.guru-shell #guru-nav { transition: none; } }
     </style>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 </head>
 <body>
     <div class="bg-decor"></div>
+    <nav id="guru-nav" aria-label="Menu guru">
+        <div class="gn-brand"><svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><circle cx="17" cy="17" r="10" fill="#1D5FBF"/><ellipse cx="17" cy="17" rx="16" ry="5.5" fill="none" stroke="#7C3AED" stroke-width="2.2" transform="rotate(-20 17 17)"/></svg><div><b>EDUVERSE</b><small id="gn-sekolah">MAN 1 Boalemo</small></div></div>
+        <div id="gn-menu"></div>
+        <div class="gn-bawah">
+            <button class="gn-profil" onclick="navGuru('profil')" aria-label="Profil Saya"><span class="gn-ava" id="gn-ava">G</span><span style="min-width:0;"><b id="gn-nama" style="display:block; font-size:0.88rem;">Guru</b><small id="gn-sub" style="color:var(--text-muted); font-size:0.75rem;">Guru</small></span></button>
+            <div class="gn-baris"><button id="gn-tema" onclick="toggleTheme(); pasangNavGuru();">🌙 Gelap</button><button onclick="lockGuru()">🚪 Keluar</button></div>
+        </div>
+    </nav>
+    <div id="nav-tirai" onclick="document.body.classList.remove('nav-buka')"></div>
+    <nav id="guru-tab" aria-label="Menu utama"></nav>
+    <div id="info-modal" class="pin-overlay" onclick="if(event.target===this) tutupInfo()"><div class="pin-card" role="dialog" aria-modal="true" style="max-width:440px;"><div id="info-isi"></div></div></div>
     <header>
         <div class="brand">
             <svg class="logo" viewBox="0 0 64 64" aria-hidden="true"><defs><radialGradient id="bodyEdu" cx="0.35" cy="0.3" r="0.8"><stop offset="0" stop-color="#93c5fd"/><stop offset="0.55" stop-color="#6366f1"/><stop offset="1" stop-color="#5b21b6"/></radialGradient></defs><g transform="rotate(-20 32 32)"><path d="M4 32A28 9 0 0 1 60 32" fill="none" stroke="#f9a826" stroke-width="3.5" stroke-linecap="round"/><circle cx="32" cy="32" r="15" fill="url(#bodyEdu)"/><path d="M4 32A28 9 0 0 0 60 32" fill="none" stroke="#f9a826" stroke-width="3.5" stroke-linecap="round"/></g><circle cx="54" cy="10" r="2.2" fill="#f9a826"/><circle cx="9" cy="54" r="1.6" fill="#8b5cf6"/></svg>
@@ -329,7 +437,7 @@
     <div class="portal-wrapper">
         <svg class="orbit-svg" aria-hidden="true"><path id="orbit-path"></path></svg>
         <div class="menu-column left">
-            <div class="menu-item" data-angle="215" style="order:1" onclick="loadContent('mpi')"><div class="circle-icon bg-mpi">🪐</div><div class="menu-text">Modul (MPI)</div></div>
+            <div class="menu-item" data-angle="215" style="order:1" onclick="loadContent('mpi')"><div class="circle-icon bg-mpi">🪐</div><div class="menu-text">Materi (MPI)</div></div>
             <div class="menu-item" data-angle="180" style="order:2" onclick="loadContent('infokelas')"><div class="circle-icon bg-info">📡<span class="notif-dot" id="dot-info"></span></div><div class="menu-text">Info Kelas</div></div>
             <div class="menu-item" data-angle="145" style="order:3" onclick="loadContent('game')"><div class="circle-icon bg-game">🎮</div><div class="menu-text">Game Belajar</div></div>
             <div class="menu-item" data-angle="325" style="order:4" onclick="loadContent('absen')"><div class="circle-icon bg-absen">🧑‍🚀<span class="notif-dot" id="dot-absen"></span><span class="lock-badge">🔒</span></div><div class="menu-text">Absensi</div></div>
@@ -344,12 +452,12 @@
             </div>
             <div class="browser-nav">
                 <span id="browser-url">https://eduverse.id/dashboard</span>
-                <span class="sync-btn" style="cursor:pointer;" onclick="muatUlangData()" title="Muat ulang data dari server">🔄 Muat Ulang Data</span>
+                <span class="nav-aksi"><button class="bantu-btn" onclick="bukaBantuan()" aria-label="Bantuan halaman ini"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true" style="width:18px;height:18px;"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.6 2.6 0 0 1 5 1c0 1.8-2.5 2.2-2.5 4M12 17.5h.01"/></svg><span class="lbl">Bantuan</span></button><span class="sync-btn" style="cursor:pointer;" onclick="muatUlangData()" title="Muat ulang data dari server">🔄<span class="lbl"> Muat Ulang Data</span></span></span>
             </div>
             <div class="browser-content" id="app-content"></div>
         </div>
         <div class="menu-column right">
-            <div class="menu-item" data-angle="0" style="order:5" onclick="loadContent('jurnal')"><div class="circle-icon bg-jurnal">🔭<span class="notif-dot" id="dot-jurnal"></span><span class="lock-badge">🔒</span></div><div class="menu-text">Daily Journal</div></div>
+            <div class="menu-item" data-angle="0" style="order:5" onclick="loadContent('jurnal')"><div class="circle-icon bg-jurnal">🔭<span class="notif-dot" id="dot-jurnal"></span><span class="lock-badge">🔒</span></div><div class="menu-text">Jurnal Mengajar</div></div>
             <div class="menu-item" data-angle="35" style="order:6" onclick="loadContent('nilai')"><div class="circle-icon bg-nilai"><span class="lock-badge">🔒</span>⭐</div><div class="menu-text">Daftar Nilai</div></div>
         </div>
     </div>
@@ -404,36 +512,8 @@
         // === DATA KONTEN SPA ===
         const appData = {
             home: {
-                url: "Dashboard / Beranda",
-                getHtml: async () => {
-                    const nama = window.guruNama || '';
-                    let kls = '-', sis = '-', jam = '-';
-                    if (sb) {
-                        const hitung = (t) => sb.from(t).select('id', { count: 'exact', head: true });
-                        const [a, b, c] = await Promise.all([hitung('kelas'), hitung('siswa'), hitung('jadwal')]);
-                        kls = a.count ?? '-'; sis = b.count ?? '-'; jam = c.count ?? '-';
-                    }
-                    let hariIniHtml = '';
-                    try { hariIniHtml = (await htmlPengingat()) + (await htmlHariIni()); } catch (e) { /* kartu opsional */ }
-                    const stat = (v, label, warna) => `<div class="stat-box"><h2 style="color:${warna};">${v}</h2><p style="font-size: 0.8rem; color: var(--text-muted); font-weight: 600;">${label}</p></div>`;
-                    return `
-                        <h2 class="view-title">Selamat Datang${nama ? ', ' + esc(nama.split(',')[0]) : ''} 👋</h2>
-                        <div class="profile-container">
-                            <div class="profile-avatar"${window.fotoGuru ? ` style="background:url('${window.fotoGuru}') center/cover; font-size:0;"` : ''}>👨‍🏫</div>
-                            <div><h3 style="color: var(--color-dark-blue); font-size: 1.2rem;">${esc(nama || 'Guru Matematika')}</h3><p style="color: var(--text-muted); font-size: 0.9rem;">${nama ? 'Guru Matematika' : 'Atur nama Anda di Kelola Kelas &amp; Siswa'}</p></div>
-                        </div>
-                        <div class="stats-grid">
-                            ${stat(kls, 'Kelas Diampu', 'var(--color-orange)')}
-                            ${stat(sis, 'Siswa', 'var(--color-blue)')}
-                            ${stat(jam, 'Jam Mengajar', '#16a34a')}
-                        </div>
-                        ${htmlBannerPembaruan()}
-                        ${hariIniHtml}
-                        <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:16px;"><button class="btn-submit" style="flex:2; min-width:200px;" onclick="loadContent('kelola')">⚙️ Kelola Kelas &amp; Siswa</button><button class="btn-outline" style="flex:1; min-width:150px;" onclick="loadContent('profil')">👤 Profil Saya</button></div>
-                        ${isAdmin() ? `<div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:8px;"><button class="btn-outline" style="flex:1; min-width:170px;" onclick="loadContent('admin')">👑 Menu Admin${window.jmlMenunggu ? ` <span id="dot-admin" style="background:#dc2626; color:#fff; border-radius:10px; padding:0 7px; font-size:0.75rem;">${window.jmlMenunggu}</span>` : ''}</button><button class="btn-outline" style="flex:1; min-width:170px;" onclick="loadContent('pembaruan')">🛠️ Pembaruan Sistem${window.infoPembaruan && window.infoPembaruan.perluTindakan ? ' <span style="color:#dc2626;">●</span>' : ''}</button></div>` : ''}
-                        <p style="text-align:center; font-size:0.72rem; color:var(--text-muted); margin-top:10px;">EDUVERSE versi ${APP_VERSI}</p>
-                    `;
-                }
+                url: "Beranda",
+                getHtml: () => htmlBerandaGuru()
             },
             absen: {
                 url: "Modul Guru / Absensi",
@@ -530,13 +610,13 @@
                 }
             },
             jurnal: {
-                url: "Modul Guru / Daily Journal",
+                url: "Modul Guru / Jurnal Mengajar",
                 getHtml: async () => {
                     const st = (window.jurnalState = window.jurnalState || { tab: 'tulis' });
                     if (!st.autoDone) { st.autoDone = true; const ks = await kelasSekarang(); if (ks) st.kelasId = ks; }
                     st.tanggal = st.tanggal || localDate();
                     const tabBtn = (k, label) => `<button class="btn-outline" style="${st.tab === k ? 'background:var(--color-blue); color:#fff; border-color:var(--color-blue);' : ''}" onclick="ubahJurnal('tab','${k}')">${label}</button>`;
-                    const atas = `<h2 class="view-title">Daily Journal</h2><div style="display:flex; gap:8px; margin-bottom:14px; flex-wrap:wrap;">${tabBtn('tulis', '✍️ Tulis Jurnal')}${tabBtn('riwayat', '📚 Riwayat')}</div>`;
+                    const atas = `<h2 class="view-title">Jurnal Mengajar</h2><div style="display:flex; gap:8px; margin-bottom:14px; flex-wrap:wrap;">${tabBtn('tulis', '✍️ Tulis Jurnal')}${tabBtn('riwayat', '📚 Riwayat')}</div>`;
                     let opsiKelas = '<option value="">Matematika - X-1</option>';
                     if (sb) {
                         const kr = await sb.from('kelas').select('id, nama').order('nama');
@@ -861,7 +941,7 @@
                     const tabBtn = (k, label) => `<button class="btn-outline" style="${st.tab === k ? 'background:var(--color-blue); color:#fff; border-color:var(--color-blue);' : ''}" onclick="pilihMpiTab('${k}')">${label}</button>`;
                     const pustaka = `
                         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
-                            <div style="padding:15px; border:1px solid var(--browser-border); border-radius:8px;"><h4>📚 Modul Ajar (RPP Plus)</h4><p style="font-size:0.8rem; color:var(--text-muted);">Tersinkronisasi dengan Daily Journal.</p></div>
+                            <div style="padding:15px; border:1px solid var(--browser-border); border-radius:8px;"><h4>📚 Modul Ajar (RPP Plus)</h4><p style="font-size:0.8rem; color:var(--text-muted);">Tersinkronisasi dengan Jurnal Mengajar.</p></div>
                             <div style="padding:15px; border:1px solid var(--browser-border); border-radius:8px; cursor:pointer;" onclick="pilihMpiTab('media')"><h4>🎲 Media Interaktif</h4><p style="font-size:0.8rem; color:var(--text-muted);">Materi interaktif, kuis &amp; game edukasi. Nilai penilaiannya dapat menjadi nilai formatif. Buka →</p></div>
                         </div>`;
                     const isi = st.tab === 'materi' ? await htmlMateri(st) : st.tab === 'media' ? await htmlMedia(st) : pustaka;
@@ -884,8 +964,15 @@
         function closeDashboard() {
             document.querySelector('.portal-wrapper').classList.remove('open', 'fokus');
             document.body.classList.remove('fokus-game');
+            if (typeof guruAuth !== 'undefined' && guruAuth) renderContent('home');
         }
-        document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeDashboard(); });
+        document.addEventListener('keydown', (e) => {
+            if (e.key !== 'Escape') return;
+            const im = document.getElementById('info-modal');
+            if (im && im.classList.contains('show')) { tutupInfo(); return; }
+            if (document.body.classList.contains('nav-buka')) { document.body.classList.remove('nav-buka'); return; }
+            if (!guruAuth) closeDashboard();
+        });
 
         // === KONEKSI SUPABASE ===
         const SUPABASE_URL = 'https://kixsowgdtzptaewjfjlg.supabase.co';
@@ -895,6 +982,219 @@
             if (window.supabase && !SUPABASE_ANON_KEY.startsWith('ISI_')) sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
         } catch (e) { console.error(e); }
         const esc = (v) => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+        // === TAMPILAN GURU: menu samping (laptop) / bawah (HP), bantuan, tur, ukuran huruf ===
+        const IKON = {
+            home: '<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+            cek: '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="m8 12 3 3 5-6"/>',
+            buku: '<path d="M4 4h11a3 3 0 0 1 3 3v13H7a3 3 0 0 1-3-3z"/><path d="M8 8h6M8 12h6"/>',
+            kal: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+            info: '<path d="M4 11v2a1 1 0 0 0 1 1h2l5 4V6L7 10H5a1 1 0 0 0-1 1z"/><path d="M16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12"/>',
+            bintang: '<path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z"/>',
+            monitor: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>',
+            file: '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/>',
+            lapis: '<path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/>',
+            play: '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="m10 9 5 3-5 3z"/>',
+            game: '<rect x="2" y="7" width="20" height="11" rx="5"/><path d="M7 11v4M5 13h4M15.5 12h.01M18 14h.01"/>',
+            org: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M21.5 20a6 6 0 0 0-4-5.6"/>',
+            perisai: '<path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6z"/><path d="m9 12 2 2 4-4"/>',
+            muat: '<path d="M20 12a8 8 0 1 1-2.3-5.7L20 8.6"/><path d="M20 3v5.6h-5.6"/>',
+            menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
+            tanya: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.6 2.6 0 0 1 5 1c0 1.8-2.5 2.2-2.5 4M12 17.5h.01"/>',
+            panah: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+            hati: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>',
+            unggah: '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M12 18v-6M9 15l3-3 3 3"/>',
+            rekap: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>'
+        };
+        const ik = (n, gaya) => `<svg class="gi" viewBox="0 0 24 24" aria-hidden="true"${gaya ? ` style="${gaya}"` : ''}>${IKON[n] || ''}</svg>`;
+        const NAV_DEF = [
+            { k: 'home', l: 'Beranda', i: 'home' },
+            { k: 'absen', l: 'Absensi', g: 'Kelas Saya', i: 'cek' },
+            { k: 'jurnal', l: 'Jurnal Mengajar', g: 'Kelas Saya', i: 'buku' },
+            { k: 'jadwal', l: 'Jadwal', g: 'Kelas Saya', i: 'kal' },
+            { k: 'infokelas', l: 'Info Kelas', g: 'Kelas Saya', i: 'info' },
+            { k: 'nilai', l: 'Daftar Nilai', g: 'Penilaian', i: 'bintang' },
+            { k: 'cbt', l: 'CBT Sumatif', g: 'Penilaian', i: 'monitor' },
+            { k: 'bank', l: 'Bank Soal', g: 'Penilaian', i: 'file' },
+            { k: 'materi', l: 'Materi & TP', g: 'Materi', i: 'lapis' },
+            { k: 'media', l: 'Media Interaktif', g: 'Materi', i: 'play' },
+            { k: 'game', l: 'Game Belajar', g: 'Materi', i: 'game' },
+            { k: 'kelola', l: 'Kelas & Siswa', g: 'Pengaturan', i: 'org' },
+            { k: 'admin', l: 'Menu Admin', g: 'Pengaturan', i: 'perisai', admin: true },
+            { k: 'pembaruan', l: 'Pembaruan Sistem', g: 'Pengaturan', i: 'muat', admin: true },
+            { k: 'profil', l: 'Profil Saya', g: 'Pengaturan', i: 'org', sembunyi: true }
+        ];
+        function htmlNavGuru() {
+            let grp = null;
+            return NAV_DEF.filter(d => !d.sembunyi).map(d => {
+                const h = d.g && d.g !== grp ? `<div class="gn-grp">${d.g}</div>` : '';
+                grp = d.g || grp;
+                return h + `<button class="gn-item${d.admin ? ' gn-admin' : ''}" data-k="${d.k}" onclick="navGuru('${d.k}')">${ik(d.i)}<span>${esc(d.l)}</span>${d.k === 'admin' ? '<span class="gn-badge" id="gn-badge-admin" style="display:none;"></span>' : ''}</button>`;
+            }).join('');
+        }
+        function pasangNavGuru() {
+            const nav = document.getElementById('gn-menu');
+            if (nav && !nav.childElementCount) nav.innerHTML = htmlNavGuru();
+            const g = window.guruSaya || {}, nama = window.guruNama || g.nama || 'Guru';
+            const set = (id, v) => { const e = document.getElementById(id); if (e) e.textContent = v; };
+            set('gn-nama', nama); set('gn-sub', (g.mapel || 'Guru') + (g.peran === 'admin' ? ' · Admin' : ''));
+            set('gn-sekolah', NAMA_SEKOLAH);
+            const ava = document.getElementById('gn-ava');
+            if (ava) { const ini = nama.replace(/,.*/, '').split(/\s+/).filter(w => /^[A-Za-z]/.test(w)).slice(0, 2).map(w => w[0].toUpperCase()).join(''); ava.textContent = window.fotoGuru ? '' : (ini || 'G'); ava.style.backgroundImage = window.fotoGuru ? `url('${window.fotoGuru}')` : ''; }
+            document.querySelectorAll('.gn-admin').forEach(b => { b.style.display = isAdmin() ? '' : 'none'; });
+            const pb = document.querySelector('#gn-menu [data-k="pembaruan"]');
+            if (pb) { let t = pb.querySelector('.gn-badge'); if (window.infoPembaruan && window.infoPembaruan.perluTindakan) { if (!t) { t = document.createElement('span'); t.className = 'gn-badge'; t.textContent = '●'; t.setAttribute('aria-label', 'perlu tindakan'); pb.appendChild(t); } } else if (t) t.remove(); }
+            const bd = document.getElementById('gn-badge-admin'); if (bd) { bd.textContent = window.jmlMenunggu || ''; bd.style.display = window.jmlMenunggu ? '' : 'none'; }
+            const tm = document.getElementById('gn-tema'); if (tm) tm.textContent = document.body.classList.contains('dark-mode') ? '☀️ Terang' : '🌙 Gelap';
+        }
+        // Membuka menu guru beserta tab yang tepat
+        function navGuru(k) {
+            const cbtAwal = () => { if (!window.cbtG) window.cbtG = { tab: 'tes', tingkat: 'X', semester: semesterSaatIni(), tesId: null }; };
+            let menu = k;
+            if (k === 'nilai') { window.nilaiState = Object.assign(window.nilaiState || {}, { tab: window.nilaiState && window.nilaiState.tab && window.nilaiState.tab !== 'cbt' ? window.nilaiState.tab : 'input' }); }
+            else if (k === 'rekap') { window.nilaiState = Object.assign(window.nilaiState || {}, { tab: 'rekap' }); menu = 'nilai'; }
+            else if (k === 'cbt' || k === 'bank') { window.nilaiState = Object.assign(window.nilaiState || {}, { tab: 'cbt' }); cbtAwal(); window.cbtG.tab = k === 'bank' ? 'bank' : 'tes'; menu = 'nilai'; }
+            else if (k === 'materi' || k === 'media') { window.mpiState = Object.assign(window.mpiState || {}, { tab: k, hasilMedia: null, mediaEdit: null }); menu = 'mpi'; }
+            document.body.classList.remove('nav-buka');
+            loadContent(menu);
+        }
+        function kunciNav(menu) {
+            if (menu === 'nilai') { const t = (window.nilaiState || {}).tab; return t === 'cbt' ? ((window.cbtG || {}).tab === 'bank' ? 'bank' : 'cbt') : 'nilai'; }
+            if (menu === 'mpi') return (window.mpiState || {}).tab === 'media' ? 'media' : 'materi';
+            return menu;
+        }
+        function tandaiNav(menu, url) {
+            const k = kunciNav(menu);
+            document.querySelectorAll('#gn-menu .gn-item').forEach(b => b.classList.toggle('aktif', b.dataset.k === k));
+            const tab = ['home', 'absen', 'jurnal'].includes(k) ? k : ['nilai', 'cbt', 'bank'].includes(k) ? 'nilai' : 'menu';
+            document.querySelectorAll('#guru-tab button').forEach(b => b.classList.toggle('aktif', b.dataset.k === tab));
+            const d = NAV_DEF.find(x => x.k === k);
+            return d ? (d.g ? `<span class="crumb">${esc(d.g)} › </span>` : '') + esc(d.l) : url;
+        }
+
+        // ---- Bantuan per halaman ----
+        const BANTUAN = {
+            home: ['<b>Jadwal Hari Ini</b> menampilkan kelas Anda hari ini. Tekan <b>Absen</b> atau <b>Isi Jurnal</b> langsung dari kartu kelasnya.', '<b>Perlu Tindakan</b> berisi absen/jurnal yang belum lengkap (14 hari terakhir), CBT yang sedang dibuka, dan hal lain yang menunggu Anda.', '<b>Pintasan</b> membawa Anda ke pekerjaan yang sering dilakukan.'],
+            absen: ['Pilih kelas dan tanggal, lalu tandai Hadir/Terlambat/Sakit/Izin/Alpa untuk tiap siswa, kemudian tekan <b>Simpan</b>.', '<b>Rekap Bulanan</b> menghitung persentase kehadiran tiap siswa.'],
+            jurnal: ['Tulis materi yang diajarkan hari itu. Tombol sinkron mengisi otomatis dari <b>Materi &amp; TP</b> yang periodenya mencakup tanggal tersebut.', '<b>Riwayat</b> menampilkan jurnal sebelumnya dan dapat dicetak.'],
+            jadwal: ['Jadwal mengajar per hari. Jadwal diatur di <b>Kelas &amp; Siswa</b>.'],
+            infokelas: ['Bagikan pengumuman dan tugas untuk kelas. Siswa melihatnya di menu Info Kelas tanpa perlu masuk.'],
+            nilai: ['<b>Input Nilai</b>: isi predikat formatif per TP dan nilai sumatif.', '<b>Rekap Gabungan</b> menghitung nilai rapor; <b>Perbaikan &amp; Pengayaan</b> untuk siswa yang belum mencapai KKTP.'],
+            cbt: ['Buat tes, pilih soal dari Bank Soal, lalu buka tes dan bagikan <b>kode tes &amp; token</b> kepada siswa.', 'Pantau pengerjaan secara langsung; nilai dihitung otomatis dan analisis butir tersedia setelah tes ditutup.'],
+            bank: ['Tambah soal satu per satu, atau <b>impor dari Word/Excel</b> (unduh templatenya di halaman ini).', 'Rumus: pakai Equation Word, atau tulis LaTeX di antara tanda $. Kotak pratinjau menampilkan hasilnya saat mengetik.'],
+            materi: ['Atur materi per kelas dan semester beserta <b>Tujuan Pembelajaran (TP)</b>. TP dipakai di jurnal, nilai formatif, dan CBT.'],
+            media: ['Tambahkan media interaktif cukup dengan <b>tautan</b> (GitHub Pages, YouTube, Canva, Wordwall, Google Drive) atau unggah file .html.', 'Media berpenilaian langsung mengisi <b>Nilai Formatif</b> TP yang dipilih.'],
+            game: ['Game belajar untuk siswa. Guru dapat mencobanya terlebih dahulu dari sini.'],
+            kelola: ['Tambah kelas dan siswa (bisa impor Excel), lalu atur jadwal mengajar dan jam pelajaran.'],
+            admin: ['Setujui pendaftaran guru, atur <b>kode pendaftaran</b>, dan isi <b>identitas madrasah</b> untuk kop dan tanda tangan cetakan.'],
+            pembaruan: ['Periksa versi aplikasi dan database, lalu ikuti langkah yang ditampilkan bila ada pembaruan. Unduh cadangan data secara berkala.'],
+            profil: ['Ubah nama, NIP, mata pelajaran, nomor WhatsApp, kata sandi, dan <b>ukuran huruf</b>.']
+        };
+        function tampilInfo(html) {
+            document.getElementById('info-isi').innerHTML = html;
+            document.getElementById('info-modal').classList.add('show');
+            const b = document.querySelector('#info-isi button'); if (b) setTimeout(() => b.focus(), 50);
+        }
+        function tutupInfo() { document.getElementById('info-modal').classList.remove('show'); }
+        function bukaBantuan() {
+            const k = kunciNav(window.menuAktif || 'home'), d = NAV_DEF.find(x => x.k === k), isi = BANTUAN[k] || ['Gunakan menu di samping (laptop) atau di bawah layar (HP) untuk berpindah halaman.'];
+            tampilInfo(`<div style="font-size:2rem;">💡</div><h3>Bantuan: ${esc(d ? d.l : 'Halaman ini')}</h3><ul style="text-align:left; font-size:0.9rem; line-height:1.55; padding-left:18px; margin:8px 0 14px; color:var(--text-main);">${isi.map(x => `<li style="margin-bottom:6px;">${x}</li>`).join('')}</ul>
+                <div class="pin-actions"><button class="btn-outline" onclick="mulaiTur(0)">Ulangi tur singkat</button><button class="btn-submit" onclick="tutupInfo()">Mengerti</button></div>`);
+        }
+
+        // ---- Tur singkat saat pertama masuk ----
+        const TUR = [
+            ['🏠', 'Tampilan baru EDUVERSE', 'Beranda menampilkan <b>jadwal hari ini</b>. Tekan <b>Absen</b> atau <b>Isi Jurnal</b> langsung dari kartu kelas, tanpa mencari menu.'],
+            ['🧭', 'Menu dikelompokkan', '<b>Kelas Saya</b> (absensi, jurnal, jadwal), <b>Penilaian</b> (nilai, CBT, bank soal), <b>Materi</b>, dan <b>Pengaturan</b>. Di HP, menu ada di bawah layar; tekan <b>Menu</b> untuk melihat semuanya.'],
+            ['💡', 'Butuh bantuan?', 'Tekan <b>Bantuan</b> di bagian atas tiap halaman. Huruf terasa kecil? Pilih ukurannya di sini (bisa diubah lagi di Profil Saya):']
+        ];
+        function mulaiTur(i) {
+            const [ikn, jd, ps] = TUR[i], akhir = i === TUR.length - 1;
+            tampilInfo(`<div style="font-size:2.4rem;">${ikn}</div><h3>${jd}</h3><p style="font-size:0.92rem; color:var(--text-main);">${ps}</p>${akhir ? htmlPilihHuruf() : ''}
+                <div class="tur-titik">${TUR.map((_, j) => `<span class="${j === i ? 'on' : ''}"></span>`).join('')}</div>
+                <div class="pin-actions" style="margin-top:14px;"><button class="btn-outline" onclick="selesaiTur()">${akhir ? 'Tutup' : 'Lewati'}</button><button class="btn-submit" onclick="${akhir ? 'selesaiTur()' : `mulaiTur(${i + 1})`}">${akhir ? 'Mulai bekerja' : 'Lanjut'}</button></div>`);
+        }
+        function selesaiTur() { try { localStorage.setItem('eduverse_tur_v1', '1'); } catch (e) {} tutupInfo(); }
+        function turPertama() { let s = null; try { s = localStorage.getItem('eduverse_tur_v1'); } catch (e) {} if (!s) setTimeout(() => mulaiTur(0), 400); }
+
+        // ---- Ukuran huruf (disimpan di perangkat) ----
+        const HURUF = [['normal', 'Normal'], ['besar', 'Besar'], ['xbesar', 'Sangat besar']];
+        function terapkanHuruf(v) {
+            document.documentElement.classList.toggle('huruf-besar', v === 'besar');
+            document.documentElement.classList.toggle('huruf-xbesar', v === 'xbesar');
+        }
+        function hurufSaatIni() { try { return localStorage.getItem('eduverse_huruf') || 'normal'; } catch (e) { return 'normal'; } }
+        function pilihHuruf(v) { try { localStorage.setItem('eduverse_huruf', v); } catch (e) {} terapkanHuruf(v); document.querySelectorAll('[data-huruf]').forEach(b => { const on = b.dataset.huruf === v; b.setAttribute('aria-pressed', on); b.style.background = on ? 'var(--color-blue)' : ''; b.style.color = on ? '#fff' : ''; }); }
+        function htmlPilihHuruf() {
+            const v = hurufSaatIni();
+            return `<div role="group" aria-label="Ukuran huruf" style="display:flex; gap:6px; justify-content:center; flex-wrap:wrap; margin-top:4px;">${HURUF.map(([k, l], i) => `<button class="btn-outline" data-huruf="${k}" aria-pressed="${k === v}" onclick="pilihHuruf('${k}')" style="font-size:${0.85 + i * 0.12}rem;${k === v ? ' background:var(--color-blue); color:#fff;' : ''}">${l}</button>`).join('')}</div>`;
+        }
+        terapkanHuruf(hurufSaatIni());
+
+        // ---- Beranda guru: "apa yang harus saya kerjakan hari ini" ----
+        async function htmlBerandaGuru() {
+            const g = window.guruSaya || {}, nama = window.guruNama || g.nama || '', now = new Date(), jam = now.getHours();
+            const sapa = jam < 11 ? 'Selamat pagi' : jam < 15 ? 'Selamat siang' : jam < 18 ? 'Selamat sore' : 'Selamat malam';
+            const tgl = new Intl.DateTimeFormat('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(now);
+            let hij = ''; try { hij = new Intl.DateTimeFormat('id-ID-u-ca-islamic-umalqura', { day: 'numeric', month: 'long', year: 'numeric' }).format(now); } catch (e) {}
+            const pc = PANCA[Math.floor((now - new Date(now.getFullYear(), 0, 1)) / 604800000) % PANCA.length];
+            const hariIni = localDate(), nowHM = jamSekarang(), dow = now.getDay();
+            let blok = [], adaJadwal = true, peng = [], cbtBuka = [];
+            if (sb) {
+                const [j, p, c] = await Promise.allSettled([
+                    (async () => { const data = await ambilJadwalData(semesterSaatIni()); adaJadwal = data.rows.length > 0; if (dow < 1 || dow > 5) return []; return (susunBlok(data.rows, data.nama)[dow] || []).filter(b => data.jam[b.dari] && data.jam[b.sampai]).map(b => ({ m: data.jam[b.dari].mulai, s: data.jam[b.sampai].selesai, ko: b.jenis === 'Kokurikuler', kelas: b.ids.map(id => ({ id, nama: data.nama[id] || '' })) })); })(),
+                    muatPengingat(),
+                    sb.from('cbt_tes').select('id, judul, kode').eq('status', 'buka')
+                ]);
+                blok = j.status === 'fulfilled' ? j.value : [];
+                peng = p.status === 'fulfilled' ? p.value || [] : [];
+                cbtBuka = c.status === 'fulfilled' && c.value && !c.value.error ? c.value.data || [] : [];
+            }
+            const kurang = {}; peng.forEach(x => { if (x.tanggal === hariIni) kurang[x.kelasId] = x; });
+            const kini = blok.find(b => nowHM >= b.m && nowHM < b.s), berikut = kini ? null : blok.find(b => nowHM < b.m);
+            const sisa = blok.filter(b => nowHM < b.s).length;
+            const jm = (t) => String(t).replace(':', '.');
+            const namaKelas = (b) => b.kelas.map(k => esc(k.nama)).join(' + ');
+            const tombol = (b) => b.kelas.map(k => `<button class="br-aksi" onclick="bukaAbsensiKelas('${k.id}')">${ik('cek', 'width:18px; height:18px;')}Absen${b.kelas.length > 1 ? ' ' + esc(k.nama) : ''}</button><button class="br-aksi2" onclick="bukaJurnalKelas('${k.id}')">Isi Jurnal${b.kelas.length > 1 ? ' ' + esc(k.nama) : ''}</button>`).join('');
+            const kartuJadwal = blok.map(b => {
+                const sorot = b === kini || b === berikut, selesai = nowHM >= b.s;
+                let kanan;
+                if (sorot) kanan = `<div style="display:flex; gap:8px; flex-wrap:wrap;">${tombol(b)}</div>`;
+                else if (selesai) {
+                    const k = b.kelas.map(x => kurang[x.id]).filter(Boolean);
+                    kanan = !k.length ? '<span class="br-pill" style="background:#dcfce7; color:#166534;">Absen ✓ · Jurnal ✓</span>'
+                        : `<div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;"><span class="br-pill" style="background:#ffedd5; color:#9a3412;">${k.some(x => x.absen) ? 'Absen belum' : ''}${k.some(x => x.absen) && k.some(x => x.jurnal) ? ' · ' : ''}${k.some(x => x.jurnal) ? 'Jurnal belum' : ''}</span>${tombol(b)}</div>`;
+                } else kanan = '<span class="br-pill" style="background:var(--browser-bg); color:var(--text-muted); border:1px solid var(--browser-border);">Belum dimulai</span>';
+                return `<div class="br-jadwal${sorot ? ' kini' : ''}"><div class="br-jam">${jm(b.m)}<br><span style="font-weight:500; font-size:0.8rem;">– ${jm(b.s)}</span></div>
+                    <div style="flex:1 1 160px;">${sorot ? `<div style="font-size:0.72rem; font-weight:800; letter-spacing:0.05em; text-transform:uppercase; color:var(--color-blue);">${b === kini ? 'Sedang berlangsung' : 'Berikutnya'}</div>` : ''}<div style="font-weight:700; font-size:1.02rem;">${namaKelas(b)}${b.ko ? ' · Kokurikuler' : g.mapel ? ' · ' + esc(g.mapel) : ''}</div></div>${kanan}</div>`;
+            }).join('');
+            const kalimat = !sb ? 'Hubungkan Supabase agar jadwal tampil.' : !adaJadwal ? 'Jadwal mengajar belum diisi. Atur di <b>Kelas &amp; Siswa</b> agar Beranda menampilkan kelas Anda.' : dow < 1 || dow > 5 ? 'Hari ini akhir pekan, tidak ada jadwal mengajar. Selamat beristirahat.' : !blok.length ? 'Tidak ada jadwal mengajar hari ini.' : `Hari ini ada <b>${blok.length} sesi</b> mengajar.` + (kini ? ` Sedang berlangsung: <b>${namaKelas(kini)}</b> sampai ${jm(kini.s)}.` : berikut ? ` Berikutnya: <b>${namaKelas(berikut)}</b> pukul ${jm(berikut.m)}.` : ' Semua sesi hari ini sudah selesai.');
+            // Perlu tindakan
+            const item = [];
+            peng.slice(0, 4).forEach(x => item.push({ w: '#c2410c', t: `${x.jurnal && x.absen ? 'Absen & jurnal' : x.jurnal ? 'Jurnal' : 'Absen'} ${esc(x.nama)} belum lengkap`, s: `${fTglHari(x.tanggal)} · ${x.jam}`, b: 'Lengkapi', f: x.jurnal ? `bukaJurnalKelas('${x.kelasId}','${x.tanggal}')` : `bukaAbsensiKelas('${x.kelasId}','${x.tanggal}')` }));
+            if (peng.length > 4) item.push({ w: '#c2410c', t: `${peng.length - 4} pertemuan lain belum lengkap`, s: '14 hari terakhir', b: 'Lihat', f: "navGuru('jurnal')" });
+            cbtBuka.forEach(t => item.push({ w: '#15803d', t: `CBT ${esc(t.judul)} sedang dibuka`, s: 'Kode tes ' + esc(t.kode || '-'), b: 'Pantau', f: "navGuru('cbt')" }));
+            if (isAdmin() && window.jmlMenunggu) item.push({ w: '#1d5fbf', t: `${window.jmlMenunggu} guru menunggu persetujuan`, s: 'Pendaftaran akun baru', b: 'Tinjau', f: "navGuru('admin')" });
+            const tindakan = item.length ? item.map(x => `<div class="br-tindak"><span class="titik" style="background:${x.w};"></span><div style="flex:1; min-width:0;"><div style="font-weight:600; font-size:0.93rem;">${x.t}</div><div style="font-size:0.8rem; color:var(--text-muted);">${x.s}</div></div><button onclick="${x.f}">${x.b}</button></div>`).join('')
+                : '<p style="color:var(--text-muted); font-size:0.9rem; margin:0;">Semua sudah lengkap. Terima kasih, ' + esc(nama.split(',')[0] || 'Bapak/Ibu') + '!</p>';
+            const stat = (n, warna, judul, ket) => `<div class="br-kartu br-stat"><div class="n" style="color:${warna};">${n}</div><div><b>${judul}</b><small>${ket}</small></div></div>`;
+            const pintas = [['monitor', 'Buat Tes CBT', "navGuru('cbt')", 'var(--color-blue)'], ['unggah', 'Impor Soal Word', "navGuru('bank')", 'var(--color-blue)'], ['play', 'Tambah Media', "navGuru('media')", '#7c3aed'], ['rekap', 'Rekap Nilai', "navGuru('rekap')", '#7c3aed']];
+            return `${htmlBannerPembaruan().replace('margin-top:14px', 'margin:0 0 16px')}<div class="br-baris" style="margin-top:0;">
+                <div class="br-hero" style="flex:2 1 380px;"><div class="tgl">${esc(tgl)}${hij ? ' · ' + esc(hij) : ''}</div><h2>${sapa}${nama ? ', ' + esc(nama.split(',')[0]) : ''}</h2><p>${kalimat}</p><span class="br-chip">${ik('hati', 'width:16px; height:16px; color:#fbcfe8;')}Panca Cinta pekan ini: ${esc(pc[1])}</span></div>
+                <div class="br-statgrup" style="flex:1 1 260px; display:flex; flex-direction:column; gap:10px;">
+                    ${stat(blok.length, 'var(--color-blue)', 'Sesi mengajar hari ini', blok.length ? (blok.length - sisa) + ' selesai · ' + sisa + ' tersisa' : 'tidak ada jadwal')}
+                    ${stat(peng.length, peng.length ? '#c2410c' : '#15803d', 'Perlu dilengkapi', 'absen/jurnal 14 hari terakhir')}
+                    ${stat(cbtBuka.length, '#15803d', 'CBT sedang dibuka', cbtBuka.length ? 'siswa dapat mengerjakan' : 'tidak ada tes aktif')}
+                </div></div>
+                <div class="br-baris" style="align-items:flex-start;">
+                <div class="br-kartu" style="flex:3 1 420px;"><div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:12px;"><h3 style="margin:0;">Jadwal Hari Ini</h3><button class="br-aksi2" onclick="navGuru('jadwal')">Jadwal lengkap</button></div>
+                    ${kartuJadwal || `<p style="color:var(--text-muted); font-size:0.9rem; margin:0;">${kalimat}</p>`}</div>
+                <div style="flex:2 1 300px; display:flex; flex-direction:column; gap:16px;">
+                    <div class="br-kartu"><h3>Perlu Tindakan</h3>${tindakan}</div>
+                    <div class="br-kartu"><h3>Pintasan</h3><div class="br-pintas">${pintas.map(([i, l, f, w]) => `<button onclick="${f}">${ik(i, 'width:22px; height:22px; color:' + w + ';')}${l}</button>`).join('')}</div></div>
+                </div></div>
+                <p style="text-align:center; font-size:0.72rem; color:var(--text-muted); margin-top:16px;">EDUVERSE versi ${APP_VERSI} · ${esc(NAMA_SEKOLAH)}</p>`;
+        }
 
         // === AKUN GURU & ADMIN ===
         // Guru mendaftar sendiri (Supabase Auth). Akun aktif langsung bila memasukkan kode pendaftaran yang benar,
@@ -907,7 +1207,15 @@
         let pendingMenu = null;
         const isAdmin = () => !!(guruAuth && window.guruSaya && window.guruSaya.peran === 'admin');
 
-        function applyGuruMode() { document.body.classList.toggle('guru-mode', guruAuth); document.body.classList.toggle('admin-mode', isAdmin()); }
+        function applyGuruMode() {
+            document.body.classList.toggle('guru-mode', guruAuth); document.body.classList.toggle('admin-mode', isAdmin());
+            document.body.classList.toggle('guru-shell', guruAuth);
+            if (guruAuth) {
+                const t = document.getElementById('guru-tab');
+                if (t && !t.childElementCount) t.innerHTML = [['home', 'home', 'Beranda'], ['absen', 'cek', 'Absensi'], ['jurnal', 'buku', 'Jurnal'], ['nilai', 'bintang', 'Nilai'], ['menu', 'menu', 'Menu']].map(([k, i, l]) => `<button data-k="${k}" onclick="${k === 'menu' ? "document.body.classList.add('nav-buka')" : `navGuru('${k}')`}">${ik(i)}<span>${l}</span></button>`).join('');
+                pasangNavGuru();
+            } else document.body.classList.remove('nav-buka');
+        }
         const alamatApp = () => location.origin + location.pathname;
         function opsiMapel(pilih) {
             const ada = !pilih || MAPEL_MA.includes(pilih);
@@ -994,6 +1302,7 @@
             closePin();
             if (sambut) showToast('Selamat datang' + (window.guruNama ? ', ' + window.guruNama : '') + '!');
             renderContent(target || 'home');
+            turPertama();
         }
         async function submitPin() {
             const email = document.getElementById('login-email').value.trim(), sandi = document.getElementById('pin-input').value;
@@ -1080,7 +1389,7 @@
                     let buka = null; try { buka = sessionStorage.getItem('eduverse_buka_setelah_muat'); sessionStorage.removeItem('eduverse_buka_setelah_muat'); } catch (e) {}
                     guruAuth = true; applyGuruMode(); perbaruiTitik();
                     if (isAdmin()) hitungMenunggu();
-                    if (buka) renderContent(buka); else { if (isAdmin()) cekPembaruanSenyap(); if (dariTautan) { showToast('Email terverifikasi. Selamat datang' + (window.guruNama ? ', ' + window.guruNama : '') + '!'); renderContent('home'); } }
+                    if (buka) renderContent(buka); else { if (isAdmin()) cekPembaruanSenyap(); if (dariTautan) showToast('Email terverifikasi. Selamat datang' + (window.guruNama ? ', ' + window.guruNama : '') + '!'); renderContent('home'); turPertama(); }
                 } else if (dariTautan) {
                     if (st === null) openPin(null, 'lengkapi', data.session.user.email);
                     else { await sb.auth.signOut(); openPin(null, 'status', st); }
@@ -1093,7 +1402,7 @@
             if (!sb) return;
             try {
                 const { data } = await sb.from('madrasah').select('*').eq('id', 1).maybeSingle();
-                if (data) { window.madrasah = data; if (data.nama) NAMA_SEKOLAH = data.nama; if (data.kota) KOTA_TTD = data.kota; }
+                if (data) { window.madrasah = data; if (data.nama) NAMA_SEKOLAH = data.nama; if (data.kota) KOTA_TTD = data.kota; if (guruAuth) pasangNavGuru(); }
             } catch (e) {}
         }
         async function hitungMenunggu() {
@@ -1101,6 +1410,7 @@
             const { data } = await sb.from('guru').select('user_id').eq('status', 'menunggu');
             window.jmlMenunggu = (data || []).length;
             const d = document.getElementById('dot-admin'); if (d) d.textContent = window.jmlMenunggu ? window.jmlMenunggu : '';
+            pasangNavGuru();
         }
 
         // ---- Menu Admin ----
@@ -1210,6 +1520,7 @@
                 <label>Mata pelajaran *</label>${inputMapel('prf', g.mapel || '')}
                 <label>Nomor WhatsApp</label><input id="prf-wa" value="${esc(g.wa || '')}">
                 <button class="btn-submit" style="margin-top:8px;" onclick="simpanProfil()">💾 Simpan Profil</button>
+                <h3 style="margin-top:20px; font-size:1rem; color:var(--color-dark-blue);">🔤 Ukuran Huruf</h3><p style="font-size:0.8rem; color:var(--text-muted); margin:0;">Berlaku di perangkat ini.</p>${htmlPilihHuruf()}
                 <h3 style="margin-top:20px; font-size:1rem; color:var(--color-dark-blue);">🔑 Ganti Kata Sandi</h3>
                 <input type="password" id="prf-sandi" placeholder="Kata sandi baru (min. 8)" autocomplete="new-password"><input type="password" id="prf-sandi2" placeholder="Ulangi kata sandi" autocomplete="new-password">
                 <button class="btn-outline" onclick="gantiSandi()">Ganti Kata Sandi</button>
@@ -1244,7 +1555,7 @@
             if(appData[menu]) {
                 window.menuAktif = menu;
                 document.querySelector('.portal-wrapper').classList.add('open');
-                urlArea.innerHTML = appData[menu].url;
+                urlArea.innerHTML = guruAuth ? tandaiNav(menu, esc(appData[menu].url)) : appData[menu].url;
                 contentArea.style.animation = 'none'; contentArea.offsetHeight; 
                 contentArea.style.animation = 'slideIn 0.4s cubic-bezier(0.25, 1, 0.5, 1)';
                 const token = (window.renderToken = (window.renderToken || 0) + 1);
@@ -1265,9 +1576,10 @@
         // === PEMBARUAN SISTEM ===
         // Saat merilis versi baru: naikkan APP_VERSI (dan SKEMA_DIBUTUHKAN bila SQL berubah),
         // perbarui CATATAN_VERSI, lalu unggah index.html, supabase_eduverse.sql, dan versi.json ke GitHub.
-        const APP_VERSI = '2026.12.17.1';
+        const APP_VERSI = '2026.12.17.2';
         const SKEMA_DIBUTUHKAN = '2026.12.17.1';
         const CATATAN_VERSI = [
+            'Tampilan guru baru: menu samping (laptop) dan menu bawah (HP), Beranda "Hari Ini" dengan tombol Absen/Isi Jurnal, Perlu Tindakan, tombol Bantuan, tur singkat, dan pilihan ukuran huruf.',
             'Akun guru: guru mendaftar sendiri (aktif dengan kode pendaftaran atau persetujuan admin), lupa kata sandi, Profil Saya. Menu Admin: akun guru, kode pendaftaran, identitas madrasah. PIN bawaan dihapus.',
             'Rumus CBT (KaTeX): dimuat sejak layar masuk tes, dapat memakai salinan sendiri (folder katex/) dengan cadangan jsDelivr & cdnjs, dan mendukung kimia mhchem (\\ce{…}).',
             'Media Interaktif: cukup tempel tautan (GitHub Pages, Google Sites, Canva, Wordwall, YouTube, Google Drive, dll.) tanpa unggah file. Media HTML di GitHub Pages tetap terhubung penuh (identitas, nilai, predikat, ⚙️ Atur).',
@@ -1278,7 +1590,7 @@
             'Satu file database (supabase_eduverse.sql) menggantikan semua patch.',
             'Menu Pembaruan Sistem: cek versi & kesehatan sistem, cadangan data, panduan pembaruan.',
             'CBT Sumatif: token, satu akun satu perangkat, bentuk soal ala TKA, stimulus & gambar, analisis butir, ikrar & refleksi (Kurikulum Berbasis Cinta).',
-            'Daily Journal: tombol Ambil dari Materi & TP mengisi materi sesuai tanggal.'
+            'Jurnal Mengajar: tombol Ambil dari Materi & TP mengisi materi sesuai tanggal.'
         ];
         const FILE_SQL = 'supabase_eduverse.sql';
         function bandingVersi(a, b) {
@@ -1305,6 +1617,7 @@
             H.perluTindakan = H.perluDb || H.perluMuatUlang || H.appTertinggal;
             H.waktu = Date.now();
             window.infoPembaruan = H;
+            if (guruAuth) pasangNavGuru();
             return H;
         }
         function htmlBannerPembaruan() {
