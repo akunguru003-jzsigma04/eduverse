@@ -215,6 +215,16 @@
         .bg-decor, body.dark-mode .bg-decor { opacity: 1; background-size: 250px 250px; background-image: radial-gradient(1.5px 1.5px at 20px 30px, var(--star), transparent), radial-gradient(1px 1px at 90px 140px, var(--star), transparent), radial-gradient(1.5px 1.5px at 160px 70px, var(--star), transparent), radial-gradient(1px 1px at 220px 200px, var(--star), transparent), radial-gradient(1px 1px at 50px 210px, var(--star), transparent); }
         h1 { background: linear-gradient(90deg, #4ba3e3, #8b5cf6, #f9a826); -webkit-background-clip: text; background-clip: text; color: transparent; letter-spacing: 6px; filter: drop-shadow(0 0 12px rgba(139,92,246,0.35)); }
         .tagline { color: var(--text-muted); font-size: 0.8rem; letter-spacing: 3px; text-transform: uppercase; margin-top: -4px; }
+        .cover-madrasah { display: inline-flex; align-items: center; gap: 12px; padding: 8px 18px 8px 10px; border: 1px solid var(--browser-border); border-radius: 999px; background: var(--card-bg); box-shadow: 0 4px 14px rgba(15,23,42,0.06); text-align: left; max-width: 92vw; }
+        .cover-madrasah img { width: 44px; height: 44px; object-fit: contain; border-radius: 50%; background: #fff; flex: none; }
+        .cover-madrasah b { display: block; font-size: 0.98rem; color: var(--text-main); letter-spacing: 0.02em; }
+        .cover-madrasah small { display: block; font-size: 0.75rem; color: var(--text-muted); line-height: 1.3; }
+        .cover-madrasah small:empty { display: none; }
+        .kredit { text-align: center; font-size: 0.75rem; color: var(--text-muted); padding: 14px 16px 22px; z-index: 10; position: relative; }
+        .kredit b { color: var(--text-main); letter-spacing: 0.04em; }
+        .kredit button, .gn-tentang { border: 0; background: none; color: var(--color-blue); font: inherit; font-weight: 600; cursor: pointer; text-decoration: underline; padding: 4px; }
+        body.guru-shell .kredit, body.fokus-game .kredit { display: none; }
+        @media (max-width: 1099px) { .kredit { padding-bottom: 100px; } }
         .orbit-svg path { stroke: rgba(139,92,246,0.6); filter: drop-shadow(0 0 4px rgba(139,92,246,0.5)); }
         .avatar-ring { background: linear-gradient(135deg, #4ba3e3, #8b5cf6); box-shadow: 0 0 40px rgba(139,92,246,0.45), 0 15px 35px rgba(30,58,138,0.35); }
         .avatar-ring::after { border-color: rgba(139,92,246,0.55); }
@@ -414,11 +424,12 @@
 <body>
     <div class="bg-decor"></div>
     <nav id="guru-nav" aria-label="Menu guru">
-        <div class="gn-brand"><svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><circle cx="17" cy="17" r="10" fill="#1D5FBF"/><ellipse cx="17" cy="17" rx="16" ry="5.5" fill="none" stroke="#7C3AED" stroke-width="2.2" transform="rotate(-20 17 17)"/></svg><div><b>EDUVERSE</b><small id="gn-sekolah">MAN 1 Boalemo</small></div></div>
+        <div class="gn-brand"><svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><circle cx="17" cy="17" r="10" fill="#1D5FBF"/><ellipse cx="17" cy="17" rx="16" ry="5.5" fill="none" stroke="#7C3AED" stroke-width="2.2" transform="rotate(-20 17 17)"/></svg><div><b>EDUVERSE</b><small id="gn-sekolah-baris" style="display:flex; align-items:center; gap:5px;"><img id="gn-logo" alt="" hidden style="width:16px; height:16px; object-fit:contain; border-radius:50%; background:#fff;"><span id="gn-sekolah">MAN 1 Boalemo</span></small></div></div>
         <div id="gn-menu"></div>
         <div class="gn-bawah">
             <button class="gn-profil" onclick="navGuru('profil')" aria-label="Profil Saya"><span class="gn-ava" id="gn-ava">G</span><span style="min-width:0;"><b id="gn-nama" style="display:block; font-size:0.88rem;">Guru</b><small id="gn-sub" style="color:var(--text-muted); font-size:0.75rem;">Guru</small></span></button>
             <div class="gn-baris"><button id="gn-tema" onclick="toggleTheme(); pasangNavGuru();">🌙 Gelap</button><button onclick="lockGuru()">🚪 Keluar</button></div>
+            <div style="text-align:center; font-size:0.7rem; color:var(--text-muted); line-height:1.4;">Created by <b>AN1MO LAB SQUAD</b><br><button class="gn-tentang" onclick="tentangAplikasi()">Tentang aplikasi</button></div>
         </div>
     </nav>
     <div id="nav-tirai" onclick="document.body.classList.remove('nav-buka')"></div>
@@ -430,6 +441,7 @@
             <h1 onclick="closeDashboard()" title="Tutup dashboard">EDUVERSE</h1>
         </div>
         <p class="tagline">Ekosistem Belajar Terpadu</p>
+        <div class="cover-madrasah" id="cover-madrasah"><img id="cover-logo" alt="" hidden><div><b id="cover-nama">MAN 1 Boalemo</b><small id="cover-alamat"></small></div></div>
         <button class="theme-toggle" onclick="toggleTheme()">🌙 Mode Gelap</button>
         <button class="lock-toggle" id="guru-lock-btn" onclick="lockGuru()">🔒 Kunci Mode Guru</button>
     </header>
@@ -462,6 +474,7 @@
         </div>
     </div>
 
+    <footer class="kredit" id="kredit"><span id="kredit-teks">EDUVERSE · MAN 1 Boalemo</span> · Created by <b>AN1MO LAB SQUAD</b> · <button onclick="tentangAplikasi()">Tentang aplikasi</button></footer>
     <div id="pin-modal" class="pin-overlay" onclick="if(event.target===this) closePin()">
         <div class="pin-card" id="pin-card" role="dialog" aria-modal="true" aria-labelledby="pin-title">
             <div id="akun-isi"></div>
@@ -920,6 +933,15 @@
             if (!guruAuth) closeDashboard();
         });
 
+        // === DATA PENGEMBANG (tampil di "Tentang Aplikasi") — boleh dilengkapi ===
+        const PENGEMBANG = {
+            tim: 'AN1MO LAB SQUAD',
+            anggota: [],        // mis. [{ nama: 'Nama Lengkap', peran: 'Pengembang utama' }]
+            kontak: '',         // mis. 'WhatsApp 08xx-xxxx-xxxx' atau email
+            tautan: '',         // mis. 'https://…' (situs / GitHub)
+            tahun: 2026
+        };
+
         // === KONEKSI SUPABASE ===
         const SUPABASE_URL = 'https://kixsowgdtzptaewjfjlg.supabase.co';
         const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImtpeHNvd2dkdHpwdGFld2pmamxnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQzMDAxNjYsImV4cCI6MjEwOTg3NjE2Nn0.HsbvD25l-eytSO_HEJsTq5EHou0qTXrXTnMvNJhvSKE'; // tempel kunci "anon public" dari Project Settings > API
@@ -1148,7 +1170,19 @@
         // atau setelah disetujui admin. Hak akses dijaga RLS di database (is_guru / is_admin).
         const GURU_MENUS = ['home', 'absen', 'jurnal', 'nilai', 'kelola', 'pembaruan', 'admin', 'profil'];
         const ADMIN_MENUS = ['admin', 'pembaruan'];
-        const MAPEL_MA = ["Al-Qur'an Hadis", 'Akidah Akhlak', 'Fikih', 'Sejarah Kebudayaan Islam', 'Bahasa Arab', 'Pendidikan Pancasila', 'Bahasa Indonesia', 'Matematika', 'Matematika Tingkat Lanjut', 'Bahasa Inggris', 'Bahasa Inggris Tingkat Lanjut', 'Fisika', 'Kimia', 'Biologi', 'Sejarah', 'Ekonomi', 'Sosiologi', 'Geografi', 'Antropologi', 'Informatika', 'Seni Budaya', 'PJOK', 'Prakarya dan Kewirausahaan', 'Bimbingan Konseling', 'Muatan Lokal'];
+        // Daftar mapel MAN (sumber: Mata_Pelajaran.xlsx). [judul kelompok | null, [mapel…]]
+        const MAPEL_GRUP = [
+            [null, ['Bahasa Arab', 'Pendidikan Pancasila', 'Bahasa Indonesia', 'Matematika', 'Bahasa Inggris', 'Pendidikan Jasmani, Olahraga dan Kesehatan', 'Sejarah', 'Informatika', 'Seni dan Budaya', 'Keterampilan']],
+            ['Pendidikan Agama Islam', ["Al Qur'an Hadis", 'Akidah Akhlak', 'Fikih', 'Sejarah Kebudayaan Islam']],
+            ['Ilmu Pengetahuan Alam', ['Ilmu Pengetahuan Alam', 'Biologi', 'Fisika', 'Kimia']],
+            ['Ilmu Pengetahuan Sosial', ['Ilmu Pengetahuan Sosial', 'Ekonomi', 'Sosiologi', 'Geografi', 'Sejarah']],
+            ['Muatan Lokal', ['Muatan Lokal', 'Tahfiz']],
+            ['Kelompok Mata Pelajaran Agama', ['Ilmu Tafsir', 'Ilmu Hadis', 'Usul Fiqih', 'Bahasa Arab Tingkat Lanjut']],
+            ['Kelompok Mata Pelajaran MIPA', ['Biologi', 'Kimia', 'Fisika', 'Informatika', 'Matematika Tingkat Lanjut']],
+            ['Kelompok Mata Pelajaran IPS', ['Sosiologi', 'Ekonomi', 'Geografi', 'Antropologi']],
+            ['Kelompok Mata Pelajaran Bahasa dan Budaya', ['Bahasa Indonesia Tingkat Lanjut', 'Bahasa Inggris Tingkat Lanjut', 'Bahasa Korea', 'Bahasa Arab', 'Bahasa Mandarin', 'Bahasa Jepang']]
+        ];
+        const MAPEL_MA = [...new Set(MAPEL_GRUP.flatMap(g => g[1]))];
         const NAMA_STATUS = { menunggu: 'Menunggu', aktif: 'Aktif', nonaktif: 'Nonaktif', ditolak: 'Ditolak' };
         let guruAuth = false;
         let pendingMenu = null;
@@ -1166,7 +1200,9 @@
         const alamatApp = () => location.origin + location.pathname;
         function opsiMapel(pilih) {
             const ada = !pilih || MAPEL_MA.includes(pilih);
-            return '<option value="">— Pilih mapel —</option>' + MAPEL_MA.map(m => `<option ${m === pilih ? 'selected' : ''}>${esc(m)}</option>`).join('') + `<option value="__lain" ${ada ? '' : 'selected'}>Lainnya…</option>`;
+            let dipilih = false;
+            const op = (m) => { const on = !dipilih && m === pilih; if (on) dipilih = true; return `<option ${on ? 'selected' : ''}>${esc(m)}</option>`; };
+            return '<option value="">— Pilih mapel —</option>' + MAPEL_GRUP.map(([g, ms]) => g ? `<optgroup label="${esc(g)}">${ms.map(op).join('')}</optgroup>` : ms.map(op).join('')).join('') + `<option value="__lain" ${ada ? '' : 'selected'}>Lainnya…</option>`;
         }
         function nilaiMapel(pfx) {
             const s = document.getElementById(pfx + '-mapel'), l = document.getElementById(pfx + '-mapel-lain');
@@ -1345,12 +1381,40 @@
                 if (dariTautan) try { history.replaceState(null, '', alamatApp()); } catch (e) {}
             });
         }
+        // Sampul: identitas & logo madrasah (dari Menu Admin → Identitas Madrasah)
+        function isiCover() {
+            const m = window.madrasah || {}, nama = m.nama || NAMA_SEKOLAH;
+            const set = (id, v) => { const e = document.getElementById(id); if (e) e.textContent = v; };
+            set('cover-nama', nama);
+            set('cover-alamat', [m.alamat, m.kota].filter(Boolean).filter((v, i, a) => !(i && a[0].toLowerCase().includes(v.toLowerCase()))).join(', '));
+            set('kredit-teks', 'EDUVERSE · ' + nama);
+            ['cover-logo', 'gn-logo'].forEach(id => { const im = document.getElementById(id); if (!im) return; if (m.logo_url) { im.src = m.logo_url; im.alt = 'Logo ' + nama; im.hidden = false; im.onerror = () => { im.hidden = true; }; } else im.hidden = true; });
+            document.title = 'EDUVERSE · ' + nama;
+        }
+        function tentangAplikasi() {
+            const m = window.madrasah || {}, P = PENGEMBANG, baris = (l, v) => v ? `<tr><td style="color:var(--text-muted); padding:5px 12px 5px 0; vertical-align:top; white-space:nowrap; text-align:left; border:0; border-bottom:1px solid var(--browser-border);">${l}</td><td style="padding:5px 0; text-align:left; border:0; border-bottom:1px solid var(--browser-border);">${v}</td></tr>` : '';
+            const tautan = P.tautan && /^https:\/\//.test(P.tautan) ? `<a href="${esc(P.tautan)}" target="_blank" rel="noopener">${esc(P.tautan.replace(/^https:\/\//, ''))}</a>` : '';
+            tampilInfo(`<div style="display:flex; justify-content:center; align-items:center; gap:12px; margin-bottom:6px;"><svg width="46" height="46" viewBox="0 0 34 34" aria-hidden="true"><circle cx="17" cy="17" r="10" fill="#1D5FBF"/><ellipse cx="17" cy="17" rx="16" ry="5.5" fill="none" stroke="#7C3AED" stroke-width="2.2" transform="rotate(-20 17 17)"/></svg>${m.logo_url ? `<img src="${esc(m.logo_url)}" alt="Logo ${esc(m.nama || NAMA_SEKOLAH)}" style="width:46px; height:46px; object-fit:contain;">` : ''}</div>
+                <h3 style="margin-bottom:2px;">EDUVERSE</h3><p style="margin:0 0 12px; font-size:0.8rem; letter-spacing:2px; text-transform:uppercase; color:var(--text-muted);">Ekosistem Belajar Terpadu</p>
+                <table style="width:100%; font-size:0.85rem; text-align:left; border-collapse:collapse; margin-bottom:10px;">
+                    ${baris('Madrasah', '<b>' + esc(m.nama || NAMA_SEKOLAH) + '</b>' + (m.alamat ? '<br><small>' + esc(m.alamat) + '</small>' : ''))}
+                    ${baris('Kepala Madrasah', esc(m.kepala || ''))}
+                    ${baris('Versi aplikasi', esc(APP_VERSI) + ' (database ' + esc(SKEMA_DIBUTUHKAN) + ')')}
+                    ${baris('Pengembang', '<b>' + esc(P.tim) + '</b>' + (P.anggota && P.anggota.length ? '<br>' + P.anggota.map(a => esc(a.nama) + (a.peran ? ' <small style="color:var(--text-muted);">— ' + esc(a.peran) + '</small>' : '')).join('<br>') : ''))}
+                    ${baris('Kontak', esc(P.kontak || ''))}
+                    ${baris('Situs', tautan)}
+                    ${baris('Teknologi', 'Supabase · KaTeX (MIT)')}
+                </table>
+                <p style="font-size:0.75rem; color:var(--text-muted); margin:0 0 12px;">© ${esc(P.tahun || new Date().getFullYear())} ${esc(P.tim)}. Dibuat untuk ${esc(m.nama || NAMA_SEKOLAH)}.</p>
+                <div class="pin-actions"><button class="btn-submit" onclick="tutupInfo()">Tutup</button></div>`);
+        }
         // Identitas madrasah dari database (diatur admin); dipakai di kop & tanda tangan cetakan.
         async function muatMadrasah() {
             if (!sb) return;
             try {
                 const { data } = await sb.from('madrasah').select('*').eq('id', 1).maybeSingle();
                 if (data) { window.madrasah = data; if (data.nama) NAMA_SEKOLAH = data.nama; if (data.kota) KOTA_TTD = data.kota; if (guruAuth) pasangNavGuru(); }
+                isiCover();
             } catch (e) {}
         }
         async function hitungMenunggu() {
@@ -1452,7 +1516,7 @@
                 }
                 const { error } = await sb.from('madrasah').update(isi).eq('id', 1);
                 if (error) throw new Error(error.message);
-                window.madrasah = Object.assign(window.madrasah || {}, isi); NAMA_SEKOLAH = isi.nama; KOTA_TTD = isi.kota;
+                window.madrasah = Object.assign(window.madrasah || {}, isi); NAMA_SEKOLAH = isi.nama; KOTA_TTD = isi.kota; isiCover(); pasangNavGuru();
                 showToast('Identitas madrasah disimpan.');
                 renderContent('admin');
             } catch (e) { showToast('Gagal: ' + e.message, true); tb.disabled = false; tb.textContent = '💾 Simpan Identitas'; }
@@ -1525,9 +1589,10 @@
         // === PEMBARUAN SISTEM ===
         // Saat merilis versi baru: naikkan APP_VERSI (dan SKEMA_DIBUTUHKAN bila SQL berubah),
         // perbarui CATATAN_VERSI, lalu unggah index.html, supabase_eduverse.sql, dan versi.json ke GitHub.
-        const APP_VERSI = '2026.12.17.3';
+        const APP_VERSI = '2026.12.17.4';
         const SKEMA_DIBUTUHKAN = '2026.12.17.3';
         const CATATAN_VERSI = [
+            'Sampul menampilkan logo & identitas madrasah; daftar mapel mengikuti struktur mapel MAN (berkelompok); data pengembang di Tentang Aplikasi.',
             'Jadwal per guru: tiap guru mengisi jadwal mengajarnya sendiri di Kelas & Jadwal Saya, jadwal bentrok ditolak otomatis. Kelas & Siswa dikelola admin (Menu Admin), wali kelas dipilih dari akun guru. Foto profil per guru.',
             'Tampilan guru baru: menu samping (laptop) dan menu bawah (HP), Beranda "Hari Ini" dengan tombol Absen/Isi Jurnal, Perlu Tindakan, tombol Bantuan, tur singkat, dan pilihan ukuran huruf.',
             'Akun guru: guru mendaftar sendiri (aktif dengan kode pendaftaran atau persetujuan admin), lupa kata sandi, Profil Saya. Menu Admin: akun guru, kode pendaftaran, identitas madrasah. PIN bawaan dihapus.',
@@ -3009,7 +3074,7 @@ parent.postMessage({ eduverse: 'nilai', data: { skor: 85, predikat: 'Baik', bagi
                         <select id="jd-dari" aria-label="Mulai jam ke" style="flex:1; min-width:120px;">${slots.map(j => `<option value="${j}">Jam ${j} · ${data.jam[j].mulai}</option>`).join('')}</select>
                         <select id="jd-sampai" aria-label="Sampai jam ke" style="flex:1; min-width:120px;">${slots.map(j => `<option value="${j}">s.d. ${j} · ${data.jam[j].selesai}</option>`).join('')}</select>
                         <select id="jd-jenis" aria-label="Jenis" style="flex:1; min-width:120px;"><option>Reguler</option><option>Kokurikuler</option></select>
-                        <input id="jd-mapel" aria-label="Mata pelajaran" value="${esc(mapelSaya)}" placeholder="Mata pelajaran" style="flex:2; min-width:160px;">
+                        <div style="flex:2; min-width:180px;">${inputMapel('jd', mapelSaya)}</div>
                         <button class="btn-submit" style="width:auto; padding:0 20px;" onclick="tambahJadwal()">Tambah</button>
                     </div>
                     <p style="font-size:0.75rem; color:var(--text-muted); margin-top:6px;">Jadwal yang bentrok ditolak otomatis: jam kelas yang sudah diisi guru lain, atau Anda sudah mengajar kelas lain pada jam itu. Beberapa kelas sekaligus hanya untuk <b>Kokurikuler</b> (kelas gabungan).</p>
@@ -3018,7 +3083,7 @@ parent.postMessage({ eduverse: 'nilai', data: { skor: 85, predikat: 'Baik', bagi
         async function tambahJadwal() {
             const sem = window.kelolaSem || semesterSaatIni();
             const ids = Array.from(document.querySelectorAll('.jd-kelas:checked')).map(c => c.value);
-            const hari = Number(document.getElementById('jd-hari').value), dari = Number(document.getElementById('jd-dari').value), sampai = Number(document.getElementById('jd-sampai').value), jenis = document.getElementById('jd-jenis').value, mapel = document.getElementById('jd-mapel').value.trim();
+            const hari = Number(document.getElementById('jd-hari').value), dari = Number(document.getElementById('jd-dari').value), sampai = Number(document.getElementById('jd-sampai').value), jenis = document.getElementById('jd-jenis').value, mapel = nilaiMapel('jd').trim();
             if (!ids.length) { showToast('Pilih minimal satu kelas.', true); return; }
             if (sampai < dari) { showToast('Jam selesai harus setelah jam mulai.', true); return; }
             if (ids.length > 1 && jenis !== 'Kokurikuler') { showToast('Bentrok: Anda tidak dapat mengajar dua kelas reguler pada jam yang sama. Pilih satu kelas, atau jenis Kokurikuler untuk kelas gabungan.', true); return; }
