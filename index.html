@@ -1367,13 +1367,28 @@
             renderContent(target || 'home');
             turPertama();
         }
+        // Pesan Supabase Auth → bahasa yang jelas bagi guru (konteks: masuk | daftar | lupa | sandi)
+        function pesanAuth(error, konteks) {
+            const t = ((error && error.message) || '') + ' ' + ((error && error.code) || ''), st = error && error.status;
+            if (/signups? not allowed|signup_disabled/i.test(t)) return 'Pendaftaran akun baru sedang ditutup di server. Hubungi admin madrasah: di Supabase buka Authentication → Sign In / Providers, lalu aktifkan "Allow new users to sign up".';
+            const detik = t.match(/after (\d+) seconds?/i);
+            if (detik) return 'Mohon tunggu ' + detik[1] + ' detik sebelum mencoba lagi.';
+            if (/email rate limit|over_email_send_rate_limit/i.test(t)) return (konteks === 'lupa' ? 'Email reset kata sandi belum bisa dikirim' : 'Pendaftaran belum berhasil')
+                + ': batas kirim email dari server sedang habis. Batas ini berlaku untuk seluruh madrasah, bukan karena kesalahan Anda. Coba lagi sekitar 1 jam lagi, atau minta admin madrasah memperbaiki pengaturan email di Supabase (lihat Menu Admin → Akun Guru → "Guru gagal mendaftar?").';
+            if (/request rate limit|over_request_rate_limit|too many requests|rate limit/i.test(t) || st === 429) return 'Terlalu banyak percobaan dari jaringan ini (misalnya Wi-Fi madrasah yang dipakai bersama). Tunggu sekitar 5 menit, lalu coba lagi. Bila sering terjadi, admin dapat menaikkan batasnya di Supabase → Authentication → Rate Limits.';
+            if (/already registered|already exists|user_already_exists/i.test(t)) return 'Email ini sudah terdaftar. Silakan masuk, atau gunakan Lupa kata sandi.';
+            if (/invalid login|invalid_credentials/i.test(t)) return 'Email atau kata sandi salah.';
+            if (/not confirmed|email_not_confirmed/i.test(t)) return 'Email belum diverifikasi. Buka email Anda dan klik tautan verifikasi dari EDUVERSE (periksa juga folder Spam).';
+            if (/password/i.test(t) && konteks !== 'masuk') return 'Kata sandi ditolak: ' + error.message;
+            return (konteks === 'daftar' ? 'Pendaftaran gagal: ' : 'Gagal: ') + ((error && error.message) || 'kesalahan tidak dikenal');
+        }
         async function submitPin() {
             const email = document.getElementById('login-email').value.trim(), sandi = document.getElementById('pin-input').value;
             if (!email || !sandi) { errAkun('Isi email dan kata sandi.'); return; }
             tombolAkun('Memeriksa…');
             const { data, error } = await sb.auth.signInWithPassword({ email, password: sandi });
             tombolAkun('');
-            if (error) { document.getElementById('pin-input').value = ''; errAkun(/invalid login/i.test(error.message) ? 'Email atau kata sandi salah.' : /not confirmed/i.test(error.message) ? 'Email belum diverifikasi. Buka email Anda dan klik tautan verifikasi.' : 'Gagal masuk: ' + error.message); return; }
+            if (error) { document.getElementById('pin-input').value = ''; errAkun(pesanAuth(error, 'masuk')); return; }
             const st = await cekGuru(data.user), target = pendingMenu;
             if (st === 'aktif') { masukMode(target, true); return; }
             if (st === null) { viewAkun('lengkapi', data.user.email); return; }
@@ -1389,7 +1404,7 @@
             tombolAkun('Mendaftarkan…');
             const { data, error } = await sb.auth.signUp({ email: d.email, password: d.sandi, options: { emailRedirectTo: alamatApp(), data: { app: 'eduverse', nama: d.nama, nip: d.nip || null, mapel: d.mapel, mapel_lain: d.mapel_lain, wa: d.wa || null, kode: d.kode || null } } });
             tombolAkun('');
-            if (error) { errAkun(/signups? not allowed|signup_disabled/i.test(error.message + ' ' + (error.code || '')) ? 'Pendaftaran akun baru sedang ditutup di server. Hubungi admin madrasah: di Supabase buka Authentication → Sign In / Providers, lalu aktifkan "Allow new users to sign up".' : /already registered|already exists/i.test(error.message) ? 'Email ini sudah terdaftar. Silakan masuk, atau gunakan Lupa kata sandi.' : /rate limit/i.test(error.message) ? 'Terlalu banyak percobaan. Coba lagi beberapa menit lagi.' : /password/i.test(error.message) ? 'Kata sandi ditolak: ' + error.message : 'Pendaftaran gagal: ' + error.message); return; }
+            if (error) { errAkun(pesanAuth(error, 'daftar')); return; }
             if (data && data.user && Array.isArray(data.user.identities) && !data.user.identities.length) { errAkun('Email ini sudah terdaftar. Silakan masuk, atau gunakan Lupa kata sandi.'); return; }
             if (data && data.session) {   // verifikasi email dimatikan di Supabase
                 const st = await cekGuru(data.user);
@@ -1417,8 +1432,7 @@
             tombolAkun('Mengirim…');
             const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: alamatApp() });
             tombolAkun('');
-            if (error && !/rate limit/i.test(error.message)) { errAkun('Gagal: ' + error.message); return; }
-            if (error) { errAkun('Terlalu banyak permintaan. Coba lagi beberapa menit lagi.'); return; }
+            if (error) { errAkun(pesanAuth(error, 'lupa')); return; }
             viewAkun('status', 'terkirim');
         }
         async function simpanSandiBaru() {
@@ -1514,6 +1528,17 @@
             const isi = st.tab === 'kode' ? await htmlAdminKode() : st.tab === 'madrasah' ? htmlAdminMadrasah() : st.tab === 'kelas' ? await htmlKelasSiswa(true) : await htmlAdminAkun(st);
             return `<h2 class="view-title">👑 Menu Admin</h2><div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px;">${tab('akun', '👥 Akun Guru' + (window.jmlMenunggu ? ` <span style="background:#dc2626; color:#fff; border-radius:10px; padding:0 7px; font-size:0.75rem;">${window.jmlMenunggu}</span>` : ''))}${tab('kelas', '🎒 Kelas & Siswa')}${tab('kode', '🔑 Kode Pendaftaran')}${tab('madrasah', '🏫 Identitas Madrasah')}</div>` + isi;
         }
+        function htmlBantuanEmailAdmin() {
+            const li = 'margin:0 0 6px;';
+            return `<details class="bantu-email" style="margin-bottom:12px; padding:10px 14px; border:1px solid #fcd34d; background:#fffbeb; border-radius:10px; color:#78350f; font-size:0.85rem;">
+                <summary style="cursor:pointer; font-weight:700;">Guru gagal mendaftar? ("batas kirim email" / "terlalu banyak percobaan")</summary>
+                <p style="margin:8px 0 6px;">Pengirim email bawaan Supabase hanya mengirim <b>2 email per jam untuk seluruh proyek</b>. Setiap pendaftaran mengirim email verifikasi, jadi guru ketiga dan seterusnya dalam satu jam akan ditolak.</p>
+                <ol style="margin:0 0 6px; padding-left:20px;">
+                    <li style="${li}"><b>Paling cepat:</b> Supabase → Authentication → Sign In / Providers → Email → matikan <b>Confirm email</b>, lalu Save. Pendaftaran tidak lagi mengirim email; akun tetap aman karena harus memakai kode pendaftaran atau disetujui admin.</li>
+                    <li style="${li}"><b>Agar "Lupa kata sandi" lancar:</b> Authentication → Emails → SMTP Settings → aktifkan <b>Custom SMTP</b> (mis. Gmail dengan App Password, Brevo, atau Resend), lalu naikkan batas email di Authentication → Rate Limits.</li>
+                    <li style="${li}"><b>Banyak guru mendaftar bersamaan dari Wi-Fi madrasah:</b> naikkan "sign-ups and sign-ins" di Authentication → Rate Limits, karena batas ini dihitung per alamat IP dan satu Wi-Fi memakai satu IP.</li>
+                </ol></details>`;
+        }
         async function htmlAdminAkun(st) {
             const { data, error } = await sb.from('guru').select('user_id, nama, email, nip, wa, mapel, mapel_lain, peran, status, dibuat_pada').order('dibuat_pada', { ascending: false });
             if (error) return `<p style="color:#b91c1c;">Gagal memuat: ${esc(error.message)}. Jalankan supabase_eduverse.sql terbaru.</p>`;
@@ -1533,7 +1558,7 @@
             };
             const wa = (w) => { const d = String(w || '').replace(/\D/g, '').replace(/^0/, '62'); return d ? `<a href="https://wa.me/${d}" target="_blank" rel="noopener">${esc(w)}</a>` : '-'; };
             const baris = daftar.map(g => `<tr><td style="text-align:left;"><b>${esc(g.nama || '-')}</b>${g.user_id === saya ? ' <small>(Anda)</small>' : ''}<div style="font-size:0.75rem; color:var(--text-muted);">${esc(g.email || '')}${g.nip ? ' • NIP ' + esc(g.nip) : ''}</div></td><td>${esc([g.mapel, ...(g.mapel_lain || [])].filter(Boolean).join(', ') || '-')}</td><td>${wa(g.wa)}</td><td>${g.peran === 'admin' ? '👑 Admin' : 'Guru'}</td><td><span class="abs-chip ${g.status === 'aktif' ? 'Hadir' : g.status === 'menunggu' ? 'Terlambat' : 'Alpa'}">${NAMA_STATUS[g.status] || g.status}</span></td><td style="font-size:0.75rem;">${g.dibuat_pada ? new Date(g.dibuat_pada).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }) : '-'}</td><td><div style="display:flex; gap:4px; flex-wrap:wrap; justify-content:center;">${aksi(g)}</div></td></tr>`).join('');
-            return `<div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px;">${chip('menunggu', '⏳ Menunggu')}${chip('aktif', '✅ Aktif')}${chip('lain', '⏸ Nonaktif/Ditolak')}${chip('semua', 'Semua')}</div>
+            return `${htmlBantuanEmailAdmin()}<div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px;">${chip('menunggu', '⏳ Menunggu')}${chip('aktif', '✅ Aktif')}${chip('lain', '⏸ Nonaktif/Ditolak')}${chip('semua', 'Semua')}</div>
                 ${daftar.length ? `<div style="overflow-x:auto;"><table class="nl-tabel"><tr><th>Guru</th><th>Mapel</th><th>WhatsApp</th><th>Peran</th><th>Status</th><th>Terdaftar</th><th>Aksi</th></tr>${baris}</table></div>` : `<p style="color:var(--text-muted);">${st.filter === 'menunggu' ? 'Tidak ada pendaftar yang menunggu persetujuan. 👍' : 'Tidak ada akun.'}</p>`}
                 <p style="font-size:0.78rem; color:var(--text-muted); margin-top:10px;">Guru mendaftar sendiri lewat ikon guru → <b>Daftar</b>. Bagikan kode pendaftaran (tab 🔑) agar akun langsung aktif. Akun tidak dihapus agar riwayat datanya tetap aman; gunakan Nonaktifkan.</p>`;
         }
@@ -1673,9 +1698,10 @@
         // === PEMBARUAN SISTEM ===
         // Saat merilis versi baru: naikkan APP_VERSI (dan SKEMA_DIBUTUHKAN bila SQL berubah),
         // perbarui CATATAN_VERSI, lalu unggah index.html, supabase_eduverse.sql, dan versi.json ke GitHub.
-        const APP_VERSI = '2026.12.18.3';
+        const APP_VERSI = '2026.12.18.4';
         const SKEMA_DIBUTUHKAN = '2026.12.18.3';
         const CATATAN_VERSI = [
+            'Pesan yang jelas saat pendaftaran/masuk terkena batas Supabase (batas email vs. terlalu banyak percobaan), plus panduan perbaikan untuk admin.',
             'Absensi dicatat per pertemuan: mapel + jam pelajaran (jam diambil otomatis dari jadwal). Rekap bulanan per mapel atau semua mapel untuk wali kelas.',
             'Guru dapat mengampu beberapa mapel (pilih mapel aktif di menu samping/Beranda). Materi & TP dipakai bersama guru semapel pada tingkat yang sama; guru mapel lain hanya dapat melihat. Jurnal & nilai SAS kini per mapel.',
             'Pesan jelas saat pendaftaran guru ditutup di Supabase (Allow new users to sign up).',
