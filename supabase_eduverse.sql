@@ -1,6 +1,6 @@
 -- =====================================================================
 --  EDUVERSE — Skema Supabase lengkap (satu file)
---  Versi skema: 2026.12.18.2
+--  Versi skema: 2026.12.18.3
 --  Menggantikan supabase_schema.sql dan seluruh supabase_patch_1 s.d. 17.
 --
 --  Cara pakai:
@@ -154,8 +154,7 @@ create table if not exists public.absensi (
   siswa_id uuid not null references public.siswa(id) on delete cascade,
   tanggal date not null default current_date,
   status text not null,
-  catatan text,
-  unique (siswa_id, tanggal)
+  catatan text
 );
 
 create table if not exists public.jurnal (
@@ -719,6 +718,12 @@ alter table public.media     add column if not exists mapel text;
 alter table public.jurnal    add column if not exists mapel text;
 alter table public.jurnal    add column if not exists guru_id uuid references public.guru(user_id) on delete set null;
 alter table public.nilai_sas add column if not exists mapel text;
+-- Absensi per pertemuan: kelas + tanggal + mapel + jam pelajaran (jam_ke = jam pertama blok; 0 = data lama tanpa jam)
+alter table public.absensi   add column if not exists mapel text;
+alter table public.absensi   add column if not exists jam_ke smallint;
+alter table public.absensi   add column if not exists jam_sampai smallint;
+alter table public.absensi   add column if not exists guru_id uuid references public.guru(user_id) on delete set null;
+alter table public.absensi   add column if not exists diperbarui timestamptz not null default now();
 
 -- Mapel yang diampu akun yang sedang masuk (mapel utama + mapel lain)
 create or replace function public.mapel_saya()
@@ -758,6 +763,16 @@ begin
   update public.media md set mapel = coalesce((select m.mapel from public.materi m where m.id = md.materi_id), v) where md.mapel is null;
   update public.jurnal set mapel = v where mapel is null;
   update public.nilai_sas set mapel = v where mapel is null;
+  -- Absensi lama (satu per hari): jam diambil dari jadwal kelas pada hari itu untuk mapel tersebut, bila ada
+  update public.absensi a set mapel = v where a.mapel is null;
+  update public.absensi a
+     set jam_ke = j.dari, jam_sampai = j.sampai
+    from (select s.id as sid, a2.id as aid, min(jd.jam_ke) as dari, max(jd.jam_ke) as sampai
+            from public.absensi a2 join public.siswa s on s.id = a2.siswa_id
+            join public.jadwal jd on jd.kelas_id = s.kelas_id and jd.hari = extract(isodow from a2.tanggal)::int and jd.mapel = a2.mapel
+           where a2.jam_ke is null group by s.id, a2.id) j
+   where a.id = j.aid and a.jam_ke is null;
+  update public.absensi set jam_ke = 0 where jam_ke is null;
 end $$;
 alter table public.materi    alter column mapel set default (public.mapel_saya())[1], alter column mapel set not null;
 alter table public.materi    alter column guru_id set default auth.uid();
@@ -766,6 +781,11 @@ alter table public.media     alter column mapel set default (public.mapel_saya()
 alter table public.jurnal    alter column mapel set default (public.mapel_saya())[1], alter column mapel set not null;
 alter table public.jurnal    alter column guru_id set default auth.uid();
 alter table public.nilai_sas alter column mapel set default (public.mapel_saya())[1], alter column mapel set not null;
+alter table public.absensi   alter column mapel set default (public.mapel_saya())[1], alter column mapel set not null;
+alter table public.absensi   alter column jam_ke set default 0, alter column jam_ke set not null;
+alter table public.absensi   alter column guru_id set default auth.uid();
+alter table public.absensi   drop constraint if exists absensi_siswa_id_tanggal_key;
+create unique index if not exists absensi_pertemuan_idx on public.absensi (siswa_id, tanggal, mapel, jam_ke);
 create index if not exists idx_materi_mapel on public.materi(mapel, tingkat, semester);
 create index if not exists idx_cbt_tes_mapel on public.cbt_tes(mapel, tingkat);
 
@@ -786,9 +806,9 @@ end $$;
 do $$
 declare t text; cek text;
 begin
-  foreach t in array array['materi','cbt_tes','media','jurnal','nilai_sas','tp','soal_bank','stimulus','nilai_formatif','nilai_sumatif']
+  foreach t in array array['materi','cbt_tes','media','jurnal','nilai_sas','absensi','tp','soal_bank','stimulus','nilai_formatif','nilai_sumatif']
   loop
-    cek := case when t in ('materi','cbt_tes','media','jurnal','nilai_sas') then 'public.boleh_mapel(mapel)'
+    cek := case when t in ('materi','cbt_tes','media','jurnal','nilai_sas','absensi') then 'public.boleh_mapel(mapel)'
                 when t in ('tp','soal_bank','stimulus','nilai_sumatif') then 'public.boleh_materi(materi_id)'
                 else 'public.boleh_tp(tp_id)' end;
     execute format('drop policy if exists "guru_kelola" on public.%I', t);
@@ -819,7 +839,7 @@ end $$;
 do $$
 declare t text;
 begin
-  foreach t in array array['materi','cbt_tes','media','jurnal','nilai_sas']
+  foreach t in array array['materi','cbt_tes','media','jurnal','nilai_sas','absensi']
   loop
     execute format('drop trigger if exists mapel_isi on public.%I', t);
     execute format('create trigger mapel_isi before insert or update of mapel on public.%I for each row execute function public.mapel_isi()', t);
@@ -1736,9 +1756,9 @@ begin
 end $$;
 
 -- Catat versi skema (dibaca menu Pembaruan Sistem)
-insert into public.sistem (kunci, nilai, diperbarui) values ('versi_skema', '2026.12.18.2', now())
+insert into public.sistem (kunci, nilai, diperbarui) values ('versi_skema', '2026.12.18.3', now())
 on conflict (kunci) do update set nilai = excluded.nilai, diperbarui = now();
-insert into public.sistem_riwayat (versi) values ('2026.12.18.2');
+insert into public.sistem_riwayat (versi) values ('2026.12.18.3');
 
 notify pgrst, 'reload schema';
 

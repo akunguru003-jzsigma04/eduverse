@@ -1,8 +1,9 @@
 {
-  "versi": "2026.12.18.2",
-  "skema": "2026.12.18.2",
+  "versi": "2026.12.18.3",
+  "skema": "2026.12.18.3",
   "tanggal": "2026-12-18",
   "catatan": [
+    "Absensi per pertemuan (mapel + jam pelajaran); rekap per mapel atau semua mapel untuk wali kelas.",
     "Guru dapat mengampu beberapa mapel; materi & TP dipakai bersama guru semapel pada tingkat yang sama; jurnal & nilai SAS per mapel.",
     "Pesan jelas saat pendaftaran guru ditutup di Supabase (Allow new users to sign up).",
     "Sampul menampilkan logo & identitas madrasah; daftar mapel mengikuti struktur mapel MAN (berkelompok); data pengembang di Tentang Aplikasi.",
