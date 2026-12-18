@@ -1,6 +1,6 @@
 -- =====================================================================
 --  EDUVERSE — Skema Supabase lengkap (satu file)
---  Versi skema: 2026.12.17.3
+--  Versi skema: 2026.12.18.2
 --  Menggantikan supabase_schema.sql dan seluruh supabase_patch_1 s.d. 17.
 --
 --  Cara pakai:
@@ -477,11 +477,19 @@ update public.materi m
   from public.kelas k
  where m.kelas_id = k.id and m.tingkat is null;
 
--- Jurnal: satu per kelas per tanggal (yang terbaru dipertahankan)
-delete from public.jurnal a
- using public.jurnal b
- where a.kelas_id = b.kelas_id and a.tanggal = b.tanggal
-   and (a.dibuat_pada, a.id) < (b.dibuat_pada, b.id);
+-- Jurnal ganda (kelas + tanggal, dan mapel bila kolomnya sudah ada): yang terbaru dipertahankan
+do $$
+begin
+  if exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'jurnal' and column_name = 'mapel') then
+    delete from public.jurnal a using public.jurnal b
+     where a.kelas_id = b.kelas_id and a.tanggal = b.tanggal and a.mapel is not distinct from b.mapel
+       and (a.dibuat_pada, a.id) < (b.dibuat_pada, b.id);
+  else
+    delete from public.jurnal a using public.jurnal b
+     where a.kelas_id = b.kelas_id and a.tanggal = b.tanggal
+       and (a.dibuat_pada, a.id) < (b.dibuat_pada, b.id);
+  end if;
+end $$;
 
 -- Jadwal: satu kelas boleh berbeda jadwal tiap semester
 alter table public.jadwal drop constraint if exists jadwal_kelas_id_hari_jam_ke_key;
@@ -564,7 +572,6 @@ create index if not exists idx_siswa_kelas        on public.siswa(kelas_id);
 create index if not exists idx_absensi_tanggal    on public.absensi(tanggal);
 create index if not exists idx_tugas_tenggat      on public.tugas(tenggat);
 create unique index if not exists jadwal_kelas_sem_hari_jam_idx on public.jadwal (kelas_id, semester, hari, jam_ke);
-create unique index if not exists jurnal_kelas_tanggal_idx      on public.jurnal (kelas_id, tanggal);
 create index if not exists idx_materi_kelas       on public.materi(kelas_id);
 create index if not exists idx_materi_tingkat     on public.materi(tingkat);
 create index if not exists idx_tp_materi          on public.tp(materi_id);
@@ -698,6 +705,127 @@ drop policy if exists "baca_publik" on public.pengumuman;
 create policy "baca_publik" on public.pengumuman for select to anon, authenticated using (aktif = true or public.is_guru());
 grant select on public.pengumuman to anon;
 
+
+-- =====================================================================
+-- MAPEL: guru boleh mengampu beberapa mapel; materi & TP dipakai bersama
+-- oleh guru semapel pada tingkat yang sama (mis. dua guru Matematika XII).
+-- Tingkat berbeda = materi/TP berbeda (kunci: mapel + tingkat).
+-- =====================================================================
+alter table public.guru add column if not exists mapel_lain text[] not null default '{}';
+alter table public.materi    add column if not exists mapel text;
+alter table public.materi    add column if not exists guru_id uuid references public.guru(user_id) on delete set null;
+alter table public.cbt_tes   add column if not exists mapel text;
+alter table public.media     add column if not exists mapel text;
+alter table public.jurnal    add column if not exists mapel text;
+alter table public.jurnal    add column if not exists guru_id uuid references public.guru(user_id) on delete set null;
+alter table public.nilai_sas add column if not exists mapel text;
+
+-- Mapel yang diampu akun yang sedang masuk (mapel utama + mapel lain)
+create or replace function public.mapel_saya()
+returns text[]
+language sql stable security definer set search_path = public as $$
+  select coalesce((select array_remove(array_prepend(nullif(trim(g.mapel), ''), coalesce(g.mapel_lain, '{}')), null)
+                     from public.guru g where g.user_id = auth.uid() and g.status = 'aktif'), '{}');
+$$;
+-- Boleh mengubah data mapel ini? (admin: semua mapel)
+create or replace function public.boleh_mapel(p_mapel text)
+returns boolean
+language sql stable security definer set search_path = public as $$
+  select public.is_admin() or (public.is_guru() and p_mapel = any(public.mapel_saya()));
+$$;
+create or replace function public.boleh_materi(p_materi uuid)
+returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.materi m where m.id = p_materi and public.boleh_mapel(m.mapel));
+$$;
+create or replace function public.boleh_tp(p_tp uuid)
+returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.tp t join public.materi m on m.id = t.materi_id where t.id = p_tp and public.boleh_mapel(m.mapel));
+$$;
+grant execute on function public.mapel_saya() to authenticated;
+grant execute on function public.boleh_mapel(text) to authenticated;
+grant execute on function public.boleh_materi(uuid) to authenticated;
+grant execute on function public.boleh_tp(uuid) to authenticated;
+
+-- Kolom mapel. Data lama (sebelum EDUVERSE dipakai semua mapel) = mapel admin pertama, atau Matematika.
+do $$
+declare v text := coalesce((select nullif(trim(mapel), '') from public.guru where peran = 'admin' and status = 'aktif' order by dibuat_pada nulls first limit 1), 'Matematika');
+begin
+  update public.materi set mapel = v where mapel is null;
+  update public.cbt_tes c set mapel = coalesce((select m.mapel from public.cbt_tes_soal ts join public.soal_bank sb on sb.id = ts.soal_id join public.materi m on m.id = sb.materi_id
+                                                 where ts.tes_id = c.id limit 1), v) where c.mapel is null;
+  update public.media md set mapel = coalesce((select m.mapel from public.materi m where m.id = md.materi_id), v) where md.mapel is null;
+  update public.jurnal set mapel = v where mapel is null;
+  update public.nilai_sas set mapel = v where mapel is null;
+end $$;
+alter table public.materi    alter column mapel set default (public.mapel_saya())[1], alter column mapel set not null;
+alter table public.materi    alter column guru_id set default auth.uid();
+alter table public.cbt_tes   alter column mapel set default (public.mapel_saya())[1], alter column mapel set not null;
+alter table public.media     alter column mapel set default (public.mapel_saya())[1], alter column mapel set not null;
+alter table public.jurnal    alter column mapel set default (public.mapel_saya())[1], alter column mapel set not null;
+alter table public.jurnal    alter column guru_id set default auth.uid();
+alter table public.nilai_sas alter column mapel set default (public.mapel_saya())[1], alter column mapel set not null;
+create index if not exists idx_materi_mapel on public.materi(mapel, tingkat, semester);
+create index if not exists idx_cbt_tes_mapel on public.cbt_tes(mapel, tingkat);
+
+-- Jurnal: satu per kelas per tanggal per mapel (guru mapel lain di kelas yang sama tidak saling menimpa)
+drop index if exists public.jurnal_kelas_tanggal_idx;
+create unique index if not exists jurnal_kelas_tanggal_mapel_idx on public.jurnal (kelas_id, tanggal, mapel);
+-- Nilai SAS: satu per siswa per semester per mapel
+do $$
+begin
+  if not exists (select 1 from pg_constraint c join pg_attribute a on a.attrelid = c.conrelid and a.attnum = any(c.conkey)
+                  where c.conrelid = 'public.nilai_sas'::regclass and c.contype = 'p' and a.attname = 'mapel') then
+    alter table public.nilai_sas drop constraint if exists nilai_sas_pkey;
+    alter table public.nilai_sas add primary key (siswa_id, semester, mapel);
+  end if;
+end $$;
+
+-- Hak ubah per mapel (semua guru aktif tetap boleh melihat, mis. wali kelas)
+do $$
+declare t text; cek text;
+begin
+  foreach t in array array['materi','cbt_tes','media','jurnal','nilai_sas','tp','soal_bank','stimulus','nilai_formatif','nilai_sumatif']
+  loop
+    cek := case when t in ('materi','cbt_tes','media','jurnal','nilai_sas') then 'public.boleh_mapel(mapel)'
+                when t in ('tp','soal_bank','stimulus','nilai_sumatif') then 'public.boleh_materi(materi_id)'
+                else 'public.boleh_tp(tp_id)' end;
+    execute format('drop policy if exists "guru_kelola" on public.%I', t);
+    execute format('drop policy if exists "guru_baca" on public.%I', t);
+    execute format('create policy "guru_baca" on public.%I for select to authenticated using (public.is_guru())', t);
+    execute format('drop policy if exists "mapel_tambah" on public.%I', t);
+    execute format('create policy "mapel_tambah" on public.%I for insert to authenticated with check (%s)', t, cek);
+    execute format('drop policy if exists "mapel_ubah" on public.%I', t);
+    execute format('create policy "mapel_ubah" on public.%I for update to authenticated using (%s) with check (%s)', t, cek, cek);
+    execute format('drop policy if exists "mapel_hapus" on public.%I', t);
+    execute format('create policy "mapel_hapus" on public.%I for delete to authenticated using (%s)', t, cek);
+  end loop;
+end $$;
+
+-- Pesan yang jelas bila mapel belum diisi atau bukan mapel guru
+create or replace function public.mapel_isi()
+returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if coalesce(trim(new.mapel), '') = '' then
+    raise exception 'Mapel belum dipilih. Isi mapel yang Anda ampu di Profil Saya.';
+  end if;
+  if auth.uid() is not null and not public.boleh_mapel(new.mapel) then
+    raise exception 'Anda tidak mengampu mapel %. Tambahkan di Profil Saya bila Anda mengajar mapel ini.', new.mapel;
+  end if;
+  return new;
+end $$;
+do $$
+declare t text;
+begin
+  foreach t in array array['materi','cbt_tes','media','jurnal','nilai_sas']
+  loop
+    execute format('drop trigger if exists mapel_isi on public.%I', t);
+    execute format('create trigger mapel_isi before insert or update of mapel on public.%I for each row execute function public.mapel_isi()', t);
+  end loop;
+end $$;
+
 -- Guru: melihat & mengubah nama dirinya sendiri (penambahan guru hanya lewat SQL Editor)
 alter table public.guru enable row level security;
 drop policy if exists "guru_baca_diri" on public.guru;
@@ -744,6 +872,15 @@ drop trigger if exists guru_jaga on public.guru;
 create trigger guru_jaga before update or delete on public.guru for each row execute function public.guru_jaga();
 
 -- Membuat baris guru dari pendaftaran. Aktif langsung bila kode pendaftaran benar, selain itu menunggu admin.
+-- Mapel lain: tanpa duplikat, tanpa mapel utama, maks. 6, masing-masing maks. 80 huruf
+create or replace function public.mapel_rapi(p_utama text, p_lain text[])
+returns text[]
+language sql immutable set search_path = public as $$
+  select coalesce(array_agg(m order by n), '{}') from (
+    select left(trim(x), 80) as m, min(o) as n from unnest(coalesce(p_lain, '{}')) with ordinality u(x, o)
+     where coalesce(trim(x), '') <> '' and trim(x) is distinct from nullif(trim(p_utama), '') group by left(trim(x), 80) order by min(o) limit 6) q;
+$$;
+
 create or replace function public.guru_buat(p_uid uuid, p_email text, p_meta jsonb)
 returns text
 language plpgsql security definer set search_path = public as $$
@@ -752,9 +889,11 @@ begin
   select kode_daftar, kode_aktif into v_kode, v_aktif from public.pengaturan_rahasia where id = 1;
   v_status := case when coalesce(v_aktif, false) and coalesce(trim(v_kode), '') <> ''
                     and upper(trim(coalesce(p_meta ->> 'kode', ''))) = upper(trim(v_kode)) then 'aktif' else 'menunggu' end;
-  insert into public.guru (user_id, email, nama, nip, wa, mapel, peran, status, dibuat_pada, disetujui_pada)
+  insert into public.guru (user_id, email, nama, nip, wa, mapel, mapel_lain, peran, status, dibuat_pada, disetujui_pada)
   values (p_uid, lower(p_email), left(nullif(trim(p_meta ->> 'nama'), ''), 120), left(nullif(trim(p_meta ->> 'nip'), ''), 40),
-          left(nullif(trim(p_meta ->> 'wa'), ''), 20), left(nullif(trim(p_meta ->> 'mapel'), ''), 80), 'guru', v_status, now(),
+          left(nullif(trim(p_meta ->> 'wa'), ''), 20), left(nullif(trim(p_meta ->> 'mapel'), ''), 80),
+          public.mapel_rapi(p_meta ->> 'mapel', case when jsonb_typeof(p_meta -> 'mapel_lain') = 'array'
+                              then array(select jsonb_array_elements_text(p_meta -> 'mapel_lain')) else '{}' end), 'guru', v_status, now(),
           case when v_status = 'aktif' then now() end)
   on conflict (user_id) do nothing;
   return v_status;
@@ -782,7 +921,8 @@ create trigger eduverse_guru_baru after insert on auth.users for each row execut
 
 -- Melengkapi pendaftaran bagi akun yang sudah login tetapi belum tercatat sebagai guru
 -- (mis. akun yang dibuat di aplikasi lain pada proyek yang sama).
-create or replace function public.guru_daftar(p_nama text, p_nip text default null, p_wa text default null, p_mapel text default null, p_kode text default null)
+drop function if exists public.guru_daftar(text, text, text, text, text);
+create or replace function public.guru_daftar(p_nama text, p_nip text default null, p_wa text default null, p_mapel text default null, p_kode text default null, p_mapel_lain text[] default '{}')
 returns jsonb
 language plpgsql security definer set search_path = public as $$
 declare v_uid uuid := auth.uid(); v_status text;
@@ -792,25 +932,27 @@ begin
   if found then return jsonb_build_object('status', v_status); end if;
   if coalesce(trim(p_nama), '') = '' then return jsonb_build_object('error', 'Nama wajib diisi.'); end if;
   v_status := public.guru_buat(v_uid, (select email from auth.users where id = v_uid),
-                jsonb_build_object('nama', p_nama, 'nip', p_nip, 'wa', p_wa, 'mapel', p_mapel, 'kode', p_kode));
+                jsonb_build_object('nama', p_nama, 'nip', p_nip, 'wa', p_wa, 'mapel', p_mapel, 'kode', p_kode, 'mapel_lain', to_jsonb(coalesce(p_mapel_lain, '{}'))));
   return jsonb_build_object('status', v_status);
 end $$;
-grant execute on function public.guru_daftar(text, text, text, text, text) to authenticated;
+grant execute on function public.guru_daftar(text, text, text, text, text, text[]) to authenticated;
 
 -- Profil Saya: guru mengubah data dirinya (bukan peran/status).
-create or replace function public.guru_profil(p_nama text, p_nip text, p_wa text, p_mapel text)
+drop function if exists public.guru_profil(text, text, text, text);
+create or replace function public.guru_profil(p_nama text, p_nip text, p_wa text, p_mapel text, p_mapel_lain text[] default '{}')
 returns jsonb
 language plpgsql security definer set search_path = public as $$
 begin
   if coalesce(trim(p_nama), '') = '' then return jsonb_build_object('error', 'Nama wajib diisi.'); end if;
   update public.guru set nama = left(trim(p_nama), 120), nip = left(nullif(trim(p_nip), ''), 40),
-         wa = left(nullif(trim(p_wa), ''), 20), mapel = left(nullif(trim(p_mapel), ''), 80)
+         wa = left(nullif(trim(p_wa), ''), 20), mapel = left(nullif(trim(p_mapel), ''), 80),
+         mapel_lain = public.mapel_rapi(p_mapel, p_mapel_lain)
    where user_id = auth.uid();
   if not found then return jsonb_build_object('error', 'Akun guru tidak ditemukan.'); end if;
   update public.kelas set wali_kelas = left(trim(p_nama), 120) where wali_guru_id = auth.uid();   -- nama wali di cetakan ikut berubah
   return jsonb_build_object('ok', true);
 end $$;
-grant execute on function public.guru_profil(text, text, text, text) to authenticated;
+grant execute on function public.guru_profil(text, text, text, text, text[]) to authenticated;
 
 -- Admin utama pertama (dijalankan sekali di SQL Editor): select public.jadikan_admin('email@anda.com');
 create or replace function public.jadikan_admin(p_email text)
@@ -1533,7 +1675,7 @@ declare
                         'materi','tp','nilai_formatif','nilai_sumatif','pp_sesi','stimulus','soal_bank',
                         'cbt_tes','cbt_tes_kelas','cbt_tes_soal','cbt_sesi','cbt_jawaban','cbt_hasil_materi',
                         'cbt_hasil_tp','nilai_sas','media','media_hasil','sistem','sistem_riwayat'];
-  fungsi text[] := array['is_guru','is_admin','guru_jaga','guru_buat','guru_dari_auth','guru_daftar','guru_profil','jadikan_admin','jadwal_cek','kelas_wali_sinkron','wali_pilih','cbt_token_hitung','cbt_token','cbt_opsi_asli','cbt_opsi_tampil','cbt_angka',
+  fungsi text[] := array['is_guru','is_admin','guru_jaga','guru_buat','guru_dari_auth','guru_daftar','guru_profil','jadikan_admin','jadwal_cek','kelas_wali_sinkron','wali_pilih','mapel_saya','mapel_rapi','boleh_mapel','boleh_materi','boleh_tp','mapel_isi','cbt_token_hitung','cbt_token','cbt_opsi_asli','cbt_opsi_tampil','cbt_angka',
                          'cbt_skor_butir','cbt_butir','cbt_nilai','cbt_sisa','cbt_periksa','cbt_intro','cbt_mulai',
                          'cbt_ikrar','cbt_jawab','cbt_ping','cbt_lapor','cbt_umpan_tp','cbt_selesai','cbt_refleksi',
                          'cbt_tutup_sesi','cbt_nilai_ulang','cbt_ubah_kunci','cbt_ubah_kunci_json','cbt_anulir',
@@ -1563,7 +1705,7 @@ begin
                         or (p.proname = 'media_kirim' and p.prosrc not like '%v_pred%')
                         or (p.proname = 'media_daftar' and p.prosrc not like '%md.url%')
                         or (p.proname = 'is_guru' and p.prosrc not like '%status%')
-                        or (p.proname = 'guru_profil' and p.prosrc not like '%wali_kelas%'))),
+                        or (p.proname = 'guru_profil' and p.prosrc not like '%mapel_lain%'))),
     'bucket_kurang', (select coalesce(jsonb_agg(b), '[]'::jsonb) from unnest(bucket) b
                        where not exists (select 1 from storage.buckets sb where sb.id = b)),
     'riwayat', (select coalesce(jsonb_agg(jsonb_build_object('versi', r.versi, 'pada', r.dijalankan) order by r.dijalankan desc), '[]'::jsonb)
@@ -1594,9 +1736,9 @@ begin
 end $$;
 
 -- Catat versi skema (dibaca menu Pembaruan Sistem)
-insert into public.sistem (kunci, nilai, diperbarui) values ('versi_skema', '2026.12.17.3', now())
+insert into public.sistem (kunci, nilai, diperbarui) values ('versi_skema', '2026.12.18.2', now())
 on conflict (kunci) do update set nilai = excluded.nilai, diperbarui = now();
-insert into public.sistem_riwayat (versi) values ('2026.12.17.3');
+insert into public.sistem_riwayat (versi) values ('2026.12.18.2');
 
 notify pgrst, 'reload schema';
 

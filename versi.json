@@ -1,8 +1,9 @@
 {
-  "versi": "2026.12.18.1",
-  "skema": "2026.12.17.3",
+  "versi": "2026.12.18.2",
+  "skema": "2026.12.18.2",
   "tanggal": "2026-12-18",
   "catatan": [
+    "Guru dapat mengampu beberapa mapel; materi & TP dipakai bersama guru semapel pada tingkat yang sama; jurnal & nilai SAS per mapel.",
     "Pesan jelas saat pendaftaran guru ditutup di Supabase (Allow new users to sign up).",
     "Sampul menampilkan logo & identitas madrasah; daftar mapel mengikuti struktur mapel MAN (berkelompok); data pengembang di Tentang Aplikasi.",
     "Jadwal per guru: tiap guru mengisi jadwal mengajarnya sendiri di Kelas & Jadwal Saya, jadwal bentrok ditolak otomatis. Kelas & Siswa dikelola admin (Menu Admin), wali kelas dipilih dari akun guru. Foto profil per guru.",
