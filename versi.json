@@ -1,8 +1,9 @@
 {
-  "versi": "2026.12.17.4",
+  "versi": "2026.12.18.1",
   "skema": "2026.12.17.3",
-  "tanggal": "2026-12-17",
+  "tanggal": "2026-12-18",
   "catatan": [
+    "Pesan jelas saat pendaftaran guru ditutup di Supabase (Allow new users to sign up).",
     "Sampul menampilkan logo & identitas madrasah; daftar mapel mengikuti struktur mapel MAN (berkelompok); data pengembang di Tentang Aplikasi.",
     "Jadwal per guru: tiap guru mengisi jadwal mengajarnya sendiri di Kelas & Jadwal Saya, jadwal bentrok ditolak otomatis. Kelas & Siswa dikelola admin (Menu Admin), wali kelas dipilih dari akun guru. Foto profil per guru.",
     "Tampilan guru baru: menu samping (laptop) dan menu bawah (HP), Beranda \"Hari Ini\" dengan tombol Absen/Isi Jurnal, Perlu Tindakan, tombol Bantuan, tur singkat, dan pilihan ukuran huruf.",

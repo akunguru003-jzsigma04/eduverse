@@ -1310,7 +1310,7 @@
             tombolAkun('Mendaftarkan…');
             const { data, error } = await sb.auth.signUp({ email: d.email, password: d.sandi, options: { emailRedirectTo: alamatApp(), data: { app: 'eduverse', nama: d.nama, nip: d.nip || null, mapel: d.mapel, wa: d.wa || null, kode: d.kode || null } } });
             tombolAkun('');
-            if (error) { errAkun(/already registered|already exists/i.test(error.message) ? 'Email ini sudah terdaftar. Silakan masuk, atau gunakan Lupa kata sandi.' : /rate limit/i.test(error.message) ? 'Terlalu banyak percobaan. Coba lagi beberapa menit lagi.' : /password/i.test(error.message) ? 'Kata sandi ditolak: ' + error.message : 'Pendaftaran gagal: ' + error.message); return; }
+            if (error) { errAkun(/signups? not allowed|signup_disabled/i.test(error.message + ' ' + (error.code || '')) ? 'Pendaftaran akun baru sedang ditutup di server. Hubungi admin madrasah: di Supabase buka Authentication → Sign In / Providers, lalu aktifkan "Allow new users to sign up".' : /already registered|already exists/i.test(error.message) ? 'Email ini sudah terdaftar. Silakan masuk, atau gunakan Lupa kata sandi.' : /rate limit/i.test(error.message) ? 'Terlalu banyak percobaan. Coba lagi beberapa menit lagi.' : /password/i.test(error.message) ? 'Kata sandi ditolak: ' + error.message : 'Pendaftaran gagal: ' + error.message); return; }
             if (data && data.user && Array.isArray(data.user.identities) && !data.user.identities.length) { errAkun('Email ini sudah terdaftar. Silakan masuk, atau gunakan Lupa kata sandi.'); return; }
             if (data && data.session) {   // verifikasi email dimatikan di Supabase
                 const st = await cekGuru(data.user);
@@ -1589,9 +1589,10 @@
         // === PEMBARUAN SISTEM ===
         // Saat merilis versi baru: naikkan APP_VERSI (dan SKEMA_DIBUTUHKAN bila SQL berubah),
         // perbarui CATATAN_VERSI, lalu unggah index.html, supabase_eduverse.sql, dan versi.json ke GitHub.
-        const APP_VERSI = '2026.12.17.4';
+        const APP_VERSI = '2026.12.18.1';
         const SKEMA_DIBUTUHKAN = '2026.12.17.3';
         const CATATAN_VERSI = [
+            'Pesan jelas saat pendaftaran guru ditutup di Supabase (Allow new users to sign up).',
             'Sampul menampilkan logo & identitas madrasah; daftar mapel mengikuti struktur mapel MAN (berkelompok); data pengembang di Tentang Aplikasi.',
             'Jadwal per guru: tiap guru mengisi jadwal mengajarnya sendiri di Kelas & Jadwal Saya, jadwal bentrok ditolak otomatis. Kelas & Siswa dikelola admin (Menu Admin), wali kelas dipilih dari akun guru. Foto profil per guru.',
             'Tampilan guru baru: menu samping (laptop) dan menu bawah (HP), Beranda "Hari Ini" dengan tombol Absen/Isi Jurnal, Perlu Tindakan, tombol Bantuan, tur singkat, dan pilihan ukuran huruf.',
